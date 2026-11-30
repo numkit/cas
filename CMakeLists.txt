@@ -71,7 +71,7 @@ if(NOT TARGET keel::cas)
     FetchContent_Declare(
         keel_cas
         GIT_REPOSITORY https://github.com/keelcpp/cas.git
-        GIT_TAG        be6d73cb94dc3b51ef17e2a300bbe9d2753f3001
+        GIT_TAG        2d712baaaf0ad32f09c5f14bcd669b17cbdf9065
     )
     FetchContent_MakeAvailable(keel_cas)
 endif()

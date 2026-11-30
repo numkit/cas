@@ -5,8 +5,8 @@
 #include "corpus_runner.hpp"
 
 #include <numkit/cas/parse_expr.hpp>
-#include <keel/cas/integrate/ratint.hpp>
-#include <keel/cas/rubi/rules.hpp>
+#include <keel/cas/integrate/ratint.h>
+#include <keel/cas/rubi/rules.h>
 
 #include <algorithm>
 #include <cmath>
@@ -128,34 +128,37 @@ TaskOutcome runTask(const CorpusTask &t)
         if (t.op == "rubi") {
             // The C2 rule engine: certified rule application of the
             // committed slice.
-            F = keel::cas::rubi::rubiApply(
-                keel::cas::rubi::sliceTables(), ctx, f, var);
-            proved = !F.isNull();
-            if (!proved)
+            auto rubiRes = keel::cas::rubi::rubi_apply(
+                ctx, keel::cas::rubi::slice_tables(), f, var);
+            if (rubiRes.is_ok()) {
+                F = *rubiRes;
+                proved = true;
+            } else {
                 reason.assign("no certified rule application");
+            }
         } else if (t.op == "cascade") {
             keel::cas::RationalIntegral r =
                 keel::cas::integrate(ctx, f, var);
-            proved = r.proved();
-            F = r.F;
+            proved = r.is_proved();
+            F = r.antideriv;
             reason = keel::move(r.reason);
         } else {
             keel::cas::RationalIntegral r =
-                keel::cas::integrateRational(ctx, f, var);
-            proved = r.proved();
-            F = r.F;
+                keel::cas::integrate_rational(ctx, f, var);
+            proved = r.is_proved();
+            F = r.antideriv;
             reason = keel::move(r.reason);
         }
         const keel::u64 stopNs = keel::monotonic_ns();
         o.micros = (stopNs >= startNs) ? (stopNs - startNs) / 1000ULL : 0ULL;
         if (proved) {
             o.status = TaskStatus::Proved;
-            o.answerNodes = ctx.nodeCount();
-            o.answerLeaves = ctx.leafCount(F);
+            o.answerNodes = ctx.node_count();
+            o.answerLeaves = ctx.leaf_count(F);
             if (!t.ref.empty()) {
                 const keel::cas::Expr refExpr =
                     numkit::cas::parseExpr(ctx, t.ref);
-                o.refLeaves = ctx.leafCount(refExpr);
+                o.refLeaves = ctx.leaf_count(refExpr);
                 if (o.refLeaves > 0) {
                     o.leafRatio = static_cast<double>(o.answerLeaves) /
                                   static_cast<double>(o.refLeaves);

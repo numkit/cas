@@ -16,16 +16,16 @@
 #include <keel/fs.h>
 #include <keel/string.h>
 #include <numkit/cas/parse_expr.hpp>
-#include <keel/cas/core/series.hpp>
-#include <keel/cas/core/simplify.hpp>
-#include <keel/cas/core/symsolve.hpp>
-#include <keel/cas/integrate/ratint.hpp>
-#include <keel/cas/ode/dsolve.hpp>
-#include <keel/cas/poly/solve.hpp>
-#include <keel/cas/rubi/rules.hpp>
-#include <keel/cas/transform/fourier.hpp>
-#include <keel/cas/transform/laplace.hpp>
-#include <keel/cas/transform/ztrans.hpp>
+#include <keel/cas/core/series.h>
+#include <keel/cas/core/simplify.h>
+#include <keel/cas/core/symsolve.h>
+#include <keel/cas/integrate/ratint.h>
+#include <keel/cas/ode/dsolve.h>
+#include <keel/cas/poly/solve.h>
+#include <keel/cas/rubi/rules.h>
+#include <keel/cas/transform/fourier.h>
+#include <keel/cas/transform/laplace.h>
+#include <keel/cas/transform/ztrans.h>
 
 #include "corpus_runner.hpp"
 
@@ -163,7 +163,7 @@ int runSubs(keel::StringRef exprSrc, keel::StringRef fromSrc,
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
-    keel::println("{}", ctx.toString(ctx.subs(f, from, to)));
+    keel::println("{}", ctx.to_string(ctx.subs(f, from, to)));
     return 0;
 }
 
@@ -187,19 +187,19 @@ int runEval(keel::StringRef exprSrc, keel::StringRef varName,
             keel::println("parse error at offset {}: {}", e.pos(), e.what());
             return 1;
         }
-        double valDbl = 0.0;
-        if (!ctx.evalDouble(valExpr, {}, valDbl)) {
+        auto valRes = ctx.eval_f64(valExpr);
+        if (!valRes.is_ok()) {
             keel::println("cannot evaluate point: {}", valSrc);
             return 1;
         }
-        env.emplace_back(varName, valDbl);
+        env.emplace_back(varName, *valRes);
     }
-    double out = 0.0;
-    if (!ctx.evalDouble(f, env, out)) {
+    auto outRes = ctx.eval_f64(f, env);
+    if (!outRes.is_ok()) {
         keel::println("Unevaluated (domain error, pole, or unresolved symbol)");
         return 2;
     }
-    std::printf("%.16g\n", out);
+    std::printf("%.16g\n", *outRes);
     return 0;
 }
 
@@ -216,12 +216,12 @@ int runTaylor(keel::StringRef exprSrc, keel::StringRef varName,
         return 1;
     }
     const keel::cas::Expr var = ctx.symbol(varName);
-    const keel::cas::Expr out = keel::cas::taylor(ctx, f, var, x0, order);
-    if (out.isNull()) {
+    const auto out = keel::cas::taylor(ctx, f, var, x0, order);
+    if (!out.is_ok()) {
         keel::println("Unevaluated (pole, branch point, or beyond series domain)");
         return 2;
     }
-    keel::println("{}", ctx.toString(out));
+    keel::println("{}", ctx.to_string(*out));
     return 0;
 }
 
@@ -239,12 +239,12 @@ int runLimit(keel::StringRef exprSrc, keel::StringRef varName,
     }
     const keel::cas::Expr var = ctx.symbol(varName);
     const keel::cas::LimitResult r = keel::cas::limit(ctx, f, var, x0);
-    if (r.proved()) {
-        keel::println("{}", ctx.toString(r.value));
+    if (r.is_proved()) {
+        keel::println("{}", ctx.to_string(r.value));
         return 0;
     }
-    if (r.status == keel::cas::LimitResult::Status::Divergent) {
-        keel::println("Divergent (pole of order {})", r.poleOrder);
+    if (r.is_divergent()) {
+        keel::println("Divergent (pole of order {})", r.pole_order);
         return 2;
     }
     keel::println("Unevaluated: {}", r.reason);
@@ -264,12 +264,12 @@ int runResidue(keel::StringRef exprSrc, keel::StringRef varName,
         return 1;
     }
     const keel::cas::Expr var = ctx.symbol(varName.empty() ? keel::StringRef("x") : varName);
-    const keel::cas::Expr res = keel::cas::residue(ctx, f, var, z0);
-    if (res.isNull()) {
+    const auto res = keel::cas::residue(ctx, f, var, z0);
+    if (!res.is_ok()) {
         keel::println("Unevaluated (essential singularity, branch point, or beyond domain)");
         return 2;
     }
-    keel::println("{}", ctx.toString(res));
+    keel::println("{}", ctx.to_string(*res));
     return 0;
 }
 
@@ -288,13 +288,13 @@ int runDefInt(keel::StringRef exprSrc, keel::StringRef varName,
     }
     const keel::cas::Expr var = ctx.symbol(varName);
     const keel::cas::DefiniteIntegral r =
-        keel::cas::definiteIntegrate(ctx, f, var, a, b);
-    if (r.proved()) {
-        keel::println("{}", ctx.toString(r.value));
+        keel::cas::definite_integrate(ctx, f, var, a, b);
+    if (r.is_proved()) {
+        keel::println("{}", ctx.to_string(r.value));
         keel::println("[certificate: PROVED_SYMBOLIC]");
         return 0;
     }
-    if (r.status == keel::cas::DefiniteIntegral::Status::Divergent) {
+    if (r.is_divergent()) {
         keel::println("Divergent: {}", r.reason);
         return 2;
     }
@@ -318,12 +318,12 @@ int runSymSum(keel::StringRef exprSrc, keel::StringRef varName,
     const keel::cas::Expr var = ctx.symbol(varName);
     const keel::cas::SymSumResult r =
         keel::cas::symsum(ctx, f, var, a, b);
-    if (r.proved()) {
-        keel::println("{}", ctx.toString(r.value));
+    if (r.is_proved()) {
+        keel::println("{}", ctx.to_string(r.value));
         keel::println("[certificate: PROVED_SYMBOLIC]");
         return 0;
     }
-    if (r.status == keel::cas::SymSumResult::Status::Divergent) {
+    if (r.is_divergent()) {
         keel::println("Divergent: {}", r.reason);
         return 2;
     }
@@ -346,8 +346,8 @@ int runPade(keel::StringRef exprSrc, keel::StringRef varName,
     const keel::cas::Expr var = ctx.symbol(varName);
     const keel::cas::PadeResult r =
         keel::cas::pade(ctx, f, var, x0, m, n);
-    if (r.proved()) {
-        keel::println("{}", ctx.toString(r.value));
+    if (r.is_proved()) {
+        keel::println("{}", ctx.to_string(r.value));
         keel::println("[certificate: PROVED_SYMBOLIC]");
         return 0;
     }
@@ -371,8 +371,8 @@ int runLaplace(keel::StringRef exprSrc, keel::StringRef inVarName,
     const keel::cas::LaplaceResult r =
         inverse ? keel::cas::ilaplace(ctx, f, vIn, vOut)
                 : keel::cas::laplace(ctx, f, vIn, vOut);
-    if (r.proved()) {
-        keel::println("{}", ctx.toString(r.F));
+    if (r.is_proved()) {
+        keel::println("{}", ctx.to_string(r.expr));
         keel::println("[certificate: PROVED_SYMBOLIC]");
         return 0;
     }
@@ -396,8 +396,8 @@ int runZTrans(keel::StringRef exprSrc, keel::StringRef inVarName,
     const keel::cas::ZTransResult r =
         inverse ? keel::cas::iztrans(ctx, f, vIn, vOut)
                 : keel::cas::ztrans(ctx, f, vIn, vOut);
-    if (r.proved()) {
-        keel::println("{}", ctx.toString(r.F));
+    if (r.is_proved()) {
+        keel::println("{}", ctx.to_string(r.expr));
         keel::println("[certificate: PROVED_SYMBOLIC]");
         return 0;
     }
@@ -421,8 +421,8 @@ int runFourier(keel::StringRef exprSrc, keel::StringRef inVarName,
     const keel::cas::FourierResult r =
         inverse ? keel::cas::ifourier(ctx, f, vIn, vOut)
                 : keel::cas::fourier(ctx, f, vIn, vOut);
-    if (r.proved()) {
-        keel::println("{}", ctx.toString(r.F));
+    if (r.is_proved()) {
+        keel::println("{}", ctx.to_string(r.expr));
         keel::println("[certificate: PROVED_SYMBOLIC]");
         return 0;
     }
@@ -484,20 +484,20 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
         return 1;
     }
     if (cmd == "print") {
-        keel::println("{}", ctx.toString(f));
+        keel::println("{}", ctx.to_string(f));
         return 0;
     }
     if (cmd == "expand") {
-        keel::println("{}", ctx.toString(ctx.expand(f)));
+        keel::println("{}", ctx.to_string(ctx.expand(f)));
         return 0;
     }
     if (cmd == "simplify") {
-        keel::println("{}", ctx.toString(ctx.simplify(f)));
+        keel::println("{}", ctx.to_string(ctx.simplify(f)));
         return 0;
     }
     const keel::cas::Expr var = ctx.symbol(varName);
     if (cmd == "diff") {
-        keel::println("{}", ctx.toString(ctx.diff(f, var)));
+        keel::println("{}", ctx.to_string(ctx.diff(f, var)));
         return 0;
     }
     if (cmd == "taylor")
@@ -519,8 +519,8 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
     if (cmd == "integrate") {
         const keel::cas::RationalIntegral r =
             keel::cas::integrate(ctx, f, var);
-        if (r.proved()) {
-            keel::println("{}", ctx.toString(r.F));
+        if (r.is_proved()) {
+            keel::println("{}", ctx.to_string(r.antideriv));
             keel::println("[certificate: PROVED_SYMBOLIC]");
             return 0;
         }
@@ -528,45 +528,45 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
         return 2;
     }
     if (cmd == "solve") {
-        keel::cas::UPoly N, D;
-        if (!keel::cas::toRational(ctx, f, var, N, D) || !D.isConst()) {
+        auto ratRes = keel::cas::to_rational(ctx, f, var);
+        if (!ratRes.is_ok() || !ratRes->den.is_const()) {
             keel::println("not a polynomial in {}", varName);
             return 1;
         }
-        if (N.isZero()) {
+        if (ratRes->num.is_zero()) {
             keel::println("every point (zero polynomial)");
             return 0;
         }
-        const auto roots = keel::cas::solveRealRoots(N);
+        const auto roots = keel::cas::solve_real_roots(ratRes->num);
         if (roots.empty())
             keel::println("no real roots");
         for (const auto &s : roots) {
-            if (s.isRational) {
-                keel::println("root #{} = {}", s.realIndex, s.value.toString());
+            if (s.is_rational) {
+                keel::println("root #{} = {}", s.real_index, s.value.to_string());
             } else {
-                keel::println("root #{} in ({}, {}]", s.realIndex,
-                              s.interval.lo.toString(),
-                              s.interval.hi.toString());
+                keel::println("root #{} in ({}, {}]", s.real_index,
+                              s.interval.lo.to_string(),
+                              s.interval.hi.to_string());
             }
         }
         return 0;
     }
     if (cmd == "symsolve") {
-        const auto roots = keel::cas::solveSymbolic(ctx, f, var);
+        const auto roots = keel::cas::solve_symbolic(ctx, f, var);
         if (roots.empty()) {
             keel::println("no symbolic solutions found");
             return 2;
         }
         for (const auto &r : roots)
-            keel::println("{}", ctx.toString(r));
+            keel::println("{}", ctx.to_string(r));
         return 0;
     }
     if (cmd == "dsolve") {
         const keel::cas::Expr y = ctx.symbol("y");
         const keel::cas::OdeResult sol =
             keel::cas::dsolve1(ctx, f, var, y);
-        if (sol.proved()) {
-            keel::println("{}", ctx.toString(sol.y));
+        if (sol.is_proved()) {
+            keel::println("{}", ctx.to_string(sol.y));
             keel::println("[certificate: PROVED_SYMBOLIC]");
             return 0;
         }
@@ -574,25 +574,25 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
         return 2;
     }
     if (cmd == "factor") {
-        keel::cas::Expr factored;
-        if (!keel::cas::factorExpr(ctx, f, var, factored)) {
+        const auto factored = keel::cas::factor_expr(ctx, f, var);
+        if (!factored.is_ok()) {
             keel::println("not a rational function of {}", varName);
             return 1;
         }
-        keel::println("{}", ctx.toString(factored));
+        keel::println("{}", ctx.to_string(*factored));
         return 0;
     }
     if (cmd == "rubi") {
         // Apply the first matching Rubi rule of the committed slice,
         // certified by the Tier-1 gate (dF/dx == integrand).
-        const keel::cas::Expr F =
-            keel::cas::rubi::rubiApply(keel::cas::rubi::sliceTables(),
-                                         ctx, f, var);
-        if (F.isNull()) {
+        const auto F =
+            keel::cas::rubi::rubi_apply(ctx, keel::cas::rubi::slice_tables(),
+                                        f, var);
+        if (!F.is_ok()) {
             keel::println("no certified rule application");
             return 2;
         }
-        keel::println("{}", ctx.toString(F));
+        keel::println("{}", ctx.to_string(*F));
         keel::println("[certificate: PROVED_SYMBOLIC]");
         return 0;
     }

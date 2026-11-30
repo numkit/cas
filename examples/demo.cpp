@@ -1,10 +1,10 @@
 // examples/demo.cpp — a showcase of what the numkit-cas core can do.
 #include <keel/core.h>
-#include <keel/cas/core/expr.hpp>
-#include <keel/cas/integrate/ratint.hpp>
-#include <keel/cas/num/bigint.hpp>
-#include <keel/cas/num/rational.hpp>
-#include <keel/cas/poly/algebraic.hpp>
+#include <keel/bigint.h>
+#include <keel/rational.h>
+#include <keel/cas/core/expr.h>
+#include <keel/cas/integrate/ratint.h>
+#include <keel/cas/poly/algebraic.h>
 
 #include <cstdio>
 #include <string>
@@ -32,34 +32,34 @@ BigInt factorial(int n)
 int main()
 {
     header("exact arithmetic");
-    std::printf("2^256      = %s\n", BigInt::powUInt(BigInt(2), 256).toString().c_str());
-    std::printf("100!       = %s\n", factorial(100).toString().c_str());
+    std::printf("2^256      = %s\n", BigInt::pow_u64(BigInt(2), 256).to_string().c_str());
+    std::printf("100!       = %s\n", factorial(100).to_string().c_str());
     std::printf("1/3 + 1/6  = %s\n",
-                (Rational(keel::i64{1}, BigInt(3)) +
-                 Rational(keel::i64{1}, BigInt(6))).toString().c_str());
+                (Rational(BigInt(1), BigInt(3)) +
+                 Rational(BigInt(1), BigInt(6))).to_string().c_str());
 
     Ctx c;
     const Expr x = c.symbol("x");
 
     header("expression DAG: canonical form and differentiation");
     const Expr f = c.mul({x, x, c.func("sin", x)});
-    std::printf("f      = %s\n", c.toString(f).c_str());
-    std::printf("d f    = %s\n", c.toString(c.diff(f, x)).c_str());
+    std::printf("f      = %s\n", c.to_string(f).c_str());
+    std::printf("d f    = %s\n", c.to_string(c.diff(f, x)).c_str());
     const Expr g = c.pow(c.add({x, c.one()}), c.number(keel::i64{2}));
-    std::printf("g      = %s\n", c.toString(g).c_str());
-    std::printf("d g    = %s\n", c.toString(c.diff(g, x)).c_str());
+    std::printf("g      = %s\n", c.to_string(g).c_str());
+    std::printf("d g    = %s\n", c.to_string(c.diff(g, x)).c_str());
     const Expr h = c.pow(x, x);
-    std::printf("h      = %s\n", c.toString(h).c_str());
-    std::printf("d h    = %s\n", c.toString(c.diff(h, x)).c_str());
+    std::printf("h      = %s\n", c.to_string(h).c_str());
+    std::printf("d h    = %s\n", c.to_string(c.diff(h, x)).c_str());
 
     header("rational integration with PROVED_SYMBOLIC certificates");
     const Expr x2 = c.mul({x, x});
     const Expr x3 = c.mul({x, x, x});
     const Expr q1 = c.add({c.one(), x2});        // 1 + x^2
     const auto integrate = [&](const char *src, Expr f) {
-        const RationalIntegral r = integrateRational(c, f, x);
-        if (r.proved())
-            std::printf("INT %-16s = %-46s [%s]\n", src, c.toString(r.F).c_str(),
+        const RationalIntegral r = integrate_rational(c, f, x);
+        if (r.is_proved())
+            std::printf("INT %-16s = %-46s [%s]\n", src, c.to_string(r.antideriv).c_str(),
                         "PROVED_SYMBOLIC");
         else
             std::printf("INT %-16s : %-46s [%s]\n", src, r.reason.c_str(),
@@ -85,12 +85,12 @@ int main()
                                     c.add({c.number(keel::i64{3}), x3})})));
 
     header("the verification loop closes (diff of an integral)");
-    const RationalIntegral r0 = integrateRational(c, c.div(c.one(), q1), x);
-    std::printf("F        = %s\n", c.toString(r0.F).c_str());
-    std::printf("d F      = %s\n", c.toString(c.diff(r0.F, x)).c_str());
-    std::printf("f        = %s\n", c.toString(c.div(c.one(), q1)).c_str());
+    const RationalIntegral r0 = integrate_rational(c, c.div(c.one(), q1), x);
+    std::printf("F        = %s\n", c.to_string(r0.antideriv).c_str());
+    std::printf("d F      = %s\n", c.to_string(c.diff(r0.antideriv, x)).c_str());
+    std::printf("f        = %s\n", c.to_string(c.div(c.one(), q1)).c_str());
 
     header("node arena stats");
-    std::printf("interned expression nodes: %zu\n", c.nodeCount());
+    std::printf("interned expression nodes: %zu\n", c.node_count());
     return 0;
 }

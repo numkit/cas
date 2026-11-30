@@ -13,19 +13,19 @@
 #include <numkit/cas/sym_value.hpp>
 
 #include <numkit/cas/parse_expr.hpp>
-#include <keel/cas/core/series.hpp>
-#include <keel/cas/core/simplify.hpp>
-#include <keel/cas/core/symsolve.hpp>
-#include <keel/cas/integrate/ratint.hpp>
-#include <keel/cas/linalg/symmatrix.hpp>
-#include <keel/cas/ode/dsolve.hpp>
-#include <keel/cas/pde/pdsolve.hpp>
-#include <keel/cas/poly/groebner.hpp>
-#include <keel/cas/poly/solve.hpp>
-#include <keel/cas/poly/zassenhaus.hpp>
-#include <keel/cas/transform/fourier.hpp>
-#include <keel/cas/transform/laplace.hpp>
-#include <keel/cas/transform/ztrans.hpp>
+#include <keel/cas/core/series.h>
+#include <keel/cas/core/simplify.h>
+#include <keel/cas/core/symsolve.h>
+#include <keel/cas/integrate/ratint.h>
+#include <keel/cas/linalg/symmatrix.h>
+#include <keel/cas/ode/dsolve.h>
+#include <keel/cas/pde/pdsolve.h>
+#include <keel/cas/poly/groebner.h>
+#include <keel/cas/poly/solve.h>
+#include <keel/cas/poly/zassenhaus.h>
+#include <keel/cas/transform/fourier.h>
+#include <keel/cas/transform/laplace.h>
+#include <keel/cas/transform/ztrans.h>
 
 #include <numkit/sys/plugin.hpp>
 #include <numkit/value/argcheck.hpp>
@@ -146,14 +146,14 @@ Expr numericElemToSymExpr(Ctx &c, const Value &v, keel::usize idx)
 
 bool evalComplexExprRec(const Ctx &c, Expr e, keel::c64 &out)
 {
-    if (e.isNull())
+    if (e.is_null())
         return false;
     switch (c.kind(e)) {
     case NodeKind::Number:
-        out = keel::c64(c.numberValue(e).toDouble(), 0.0);
+        out = keel::c64(c.number_value(e).to_f64(), 0.0);
         return true;
     case NodeKind::Symbol: {
-        const keel::StringRef nm = c.symbolName(e).as_ref();
+        const keel::StringRef nm = c.symbol_name(e);
         if (nm.equals_ignore_ascii_case("i")) { out = keel::c64(0.0, 1.0); return true; }
         if (nm.equals_ignore_ascii_case("pi")) { out = keel::c64(keel::kPi, 0.0); return true; }
         if (nm.equals_ignore_ascii_case("e")) { out = keel::c64(2.71828182845904523536, 0.0); return true; }
@@ -165,7 +165,7 @@ bool evalComplexExprRec(const Ctx &c, Expr e, keel::c64 &out)
     }
     case NodeKind::Add: {
         keel::c64 acc(0.0, 0.0);
-        for (keel::usize i = 0; i < c.childCount(e); ++i) {
+        for (keel::usize i = 0; i < c.child_count(e); ++i) {
             keel::c64 t;
             if (!evalComplexExprRec(c, c.child(e, i), t))
                 return false;
@@ -176,7 +176,7 @@ bool evalComplexExprRec(const Ctx &c, Expr e, keel::c64 &out)
     }
     case NodeKind::Mul: {
         keel::c64 acc(1.0, 0.0);
-        for (keel::usize i = 0; i < c.childCount(e); ++i) {
+        for (keel::usize i = 0; i < c.child_count(e); ++i) {
             keel::c64 t;
             if (!evalComplexExprRec(c, c.child(e, i), t))
                 return false;
@@ -194,12 +194,12 @@ bool evalComplexExprRec(const Ctx &c, Expr e, keel::c64 &out)
         return true;
     }
     case NodeKind::Func: {
-        if (c.childCount(e) != 1)
+        if (c.child_count(e) != 1)
             return false;
         keel::c64 a;
         if (!evalComplexExprRec(c, c.child(e, 0), a))
             return false;
-        const keel::StringRef fn = c.funcName(e).as_ref();
+        const keel::StringRef fn = c.func_name(e);
         if (fn == "exp") { out = keel::exp(a); return true; }
         if (fn == "sin") { out = keel::sin(a); return true; }
         if (fn == "cos") { out = keel::cos(a); return true; }
@@ -266,7 +266,7 @@ Rational doubleToRational(keel::f64 v)
     // Exact 15-significant-digit decimal rational via arbitrary-precision BigInt
     // (preserves small magnitudes like 1.82e-10 and large values without zeroing).
     char buf[64];
-    const keel::usize len = keel::format_f64_general(buf, sizeof(buf), av, 15);
+    const keel::usize len = keel::format_f64_general(av, 15, buf, sizeof(buf));
     keel::i64 mant = 0;
     keel::i32 fracDigits = 0;
     bool inFrac = false;
@@ -298,9 +298,9 @@ Rational doubleToRational(keel::f64 v)
     BigInt num(sign < 0 ? -mant : mant);
     BigInt den(keel::i64{1});
     if (netExp > 0) {
-        num = num * BigInt::powUInt(BigInt(keel::i64{10}), keel::as<keel::u64>(netExp));
+        num = num * BigInt::pow_u64(BigInt(keel::i64{10}), keel::as<keel::u64>(netExp));
     } else if (netExp < 0) {
-        den = BigInt::powUInt(BigInt(keel::i64{10}), keel::as<keel::u64>(-netExp));
+        den = BigInt::pow_u64(BigInt(keel::i64{10}), keel::as<keel::u64>(-netExp));
     }
     return Rational(keel::move(num), keel::move(den));
 }
@@ -365,16 +365,16 @@ bool isReservedConstantSymbol(keel::StringRef name)
 
 void collectSymbolsRec(const Ctx &c, Expr e, SymbolNameSet &out)
 {
-    if (e.isNull())
+    if (e.is_null())
         return;
     const NodeKind k = c.kind(e);
     if (k == NodeKind::Symbol) {
-        const keel::String &nm = c.symbolName(e);
+        const keel::StringRef nm = c.symbol_name(e);
         if (!isReservedConstantSymbol(nm))
             out.insert(nm);
         return;
     }
-    const keel::usize n = c.childCount(e);
+    const keel::usize n = c.child_count(e);
     for (keel::usize i = 0; i < n; ++i)
         collectSymbolsRec(c, c.child(e, i), out);
 }
@@ -568,15 +568,15 @@ keel::Arc<numkit::NativePayload> SymPayload::clone(keel::Allocator *alloc) const
 
 keel::f64 SymPayload::asDouble() const
 {
-    if (!ctx || expr.isNull())
+    if (!ctx || expr.is_null())
         return 0.0;
-    keel::f64 out = 0.0;
-    if (!ctx->evalDouble(expr, {}, out)) {
+    auto out = ctx->eval_f64(expr);
+    if (!out.is_ok()) {
         casFail("nk:sym:unresolvedSymbol",
                 keel::format("double: symbolic expression '{}' contains unresolved symbols or cannot be evaluated to double",
-                             ctx->toString(expr)));
+                             ctx->to_string(expr)));
     }
-    return out;
+    return *out;
 }
 
 keel::Arc<numkit::NativePayload> SymPayload::fromScalarDouble(keel::f64 v, keel::Allocator *alloc) const
@@ -1065,7 +1065,7 @@ void symsCommand(keel::ArrayRef<numkit::Value> args,
     if (args.size() == 1 && (args[0].isChar() || args[0].isString())) {
         keel::String tok = toLowerStr(trimStr(args[0].toString()));
         if (tok.as_ref() == "clear") {
-            c.clearAssumptions();
+            c.clear_assumptions();
             return;
         }
     }
@@ -1231,8 +1231,8 @@ numkit::Value symLhs(const numkit::Value &v, keel::Allocator *mr)
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     Expr e = toSymExpr(v, c, "lhs");
-    if (c.kind(e) == NodeKind::Func && c.childCount(e) == 2) {
-        const keel::StringRef fn = c.funcName(e).as_ref();
+    if (c.kind(e) == NodeKind::Func && c.child_count(e) == 2) {
+        const keel::StringRef fn = c.func_name(e);
         if (fn == "__eq" || fn == "__ne" || fn == "__lt" ||
             fn == "__le" || fn == "__gt" || fn == "__ge") {
             return fromSymExpr(ctxPtr, c.child(e, 0), mr);
@@ -1247,8 +1247,8 @@ numkit::Value symRhs(const numkit::Value &v, keel::Allocator *mr)
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     Expr e = toSymExpr(v, c, "rhs");
-    if (c.kind(e) == NodeKind::Func && c.childCount(e) == 2) {
-        const keel::StringRef fn = c.funcName(e).as_ref();
+    if (c.kind(e) == NodeKind::Func && c.child_count(e) == 2) {
+        const keel::StringRef fn = c.func_name(e);
         if (fn == "__eq" || fn == "__ne" || fn == "__lt" ||
             fn == "__le" || fn == "__gt" || fn == "__ge") {
             return fromSymExpr(ctxPtr, c.child(e, 1), mr);
@@ -1265,26 +1265,26 @@ numkit::Value symIsAlways(const numkit::Value &v, keel::Allocator *mr)
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     auto evalRel = [&](Expr e) -> bool {
-        if (c.kind(e) == NodeKind::Func && c.childCount(e) == 2) {
-            const keel::StringRef fn = c.funcName(e).as_ref();
+        if (c.kind(e) == NodeKind::Func && c.child_count(e) == 2) {
+            const keel::StringRef fn = c.func_name(e);
             const Expr diff = simplify(c, c.add({c.child(e, 0), c.neg(c.child(e, 1))}));
             if (fn == "__eq")
-                return c.isZero(diff);
+                return c.is_zero(diff);
             if (fn == "__ne")
-                return !c.isZero(diff);
-            keel::f64 dv = 0.0;
-            if (c.evalDouble(diff, {}, dv)) {
+                return !c.is_zero(diff);
+            if (auto dvRes = c.eval_f64(diff); dvRes.is_ok()) {
+                const keel::f64 dv = *dvRes;
                 if (fn == "__lt") return dv < 0.0;
                 if (fn == "__le") return dv <= 0.0;
                 if (fn == "__gt") return dv > 0.0;
                 if (fn == "__ge") return dv >= 0.0;
             }
-            if (fn == "__gt") return c.isAssumedPositive(diff);
-            if (fn == "__ge") return c.isZero(diff) || c.isAssumedPositive(diff) || c.isAssumedNonNegative(diff);
-            if (fn == "__lt") return c.isAssumedNegative(diff);
-            if (fn == "__le") return c.isZero(diff) || c.isAssumedNegative(diff);
+            if (fn == "__gt") return c.is_assumed_positive(diff);
+            if (fn == "__ge") return c.is_zero(diff) || c.is_assumed_positive(diff) || c.is_assumed_non_negative(diff);
+            if (fn == "__lt") return c.is_assumed_negative(diff);
+            if (fn == "__le") return c.is_zero(diff) || c.is_assumed_negative(diff);
         }
-        return !c.isZero(simplify(c, e));
+        return !c.is_zero(simplify(c, e));
     };
     SymMatrix M = toSymMatrix(v, c, "isAlways");
     if (M.rows() == 1 && M.cols() == 1)
@@ -1329,7 +1329,7 @@ keel::String symMatlabFunctionSource(keel::ArrayRef<numkit::Value> args,
                 const Value &el = varsArg.cellAt(i);
                 keel::Array<Expr> ev = toSymVector(el, c, "matlabFunction");
                 if (ev.size() == 1 && c.kind(ev[0]) == NodeKind::Symbol) {
-                    paramNames.push_back(c.symbolName(ev[0]).clone());
+                    paramNames.push_back(keel::String::from(c.symbol_name(ev[0])));
                 } else {
                     keel::String pname = keel::format("in{}", i + 1);
                     paramNames.push_back(pname.clone());
@@ -1342,7 +1342,7 @@ keel::String symMatlabFunctionSource(keel::ArrayRef<numkit::Value> args,
             keel::Array<Expr> ev = toSymVector(varsArg, c, "matlabFunction");
             for (const Expr v : ev) {
                 if (c.kind(v) == NodeKind::Symbol)
-                    paramNames.push_back(c.symbolName(v).clone());
+                    paramNames.push_back(keel::String::from(c.symbol_name(v)));
             }
         }
     } else if (isSymfunValue(args[0])) {
@@ -1351,7 +1351,7 @@ keel::String symMatlabFunctionSource(keel::ArrayRef<numkit::Value> args,
             auto *sp = static_cast<const SymPayload *>(st->native.get());
             for (keel::usize i = 0; i < sp->funParams.size(); ++i) {
                 if (c.kind(sp->funParams[i]) == NodeKind::Symbol)
-                    paramNames.push_back(c.symbolName(sp->funParams[i]).clone());
+                    paramNames.push_back(keel::String::from(c.symbol_name(sp->funParams[i])));
             }
         }
     } else {
@@ -1375,7 +1375,7 @@ keel::String symMatlabFunctionSource(keel::ArrayRef<numkit::Value> args,
     }
 
     auto vectorizeExprStr = [&](Expr e) -> keel::String {
-        keel::String raw = c.toString(e);
+        keel::String raw = c.to_string(e);
         // Replace vector placeholder symbols first.
         for (const auto &rp : textRepls) {
             keel::String next;
@@ -1472,28 +1472,28 @@ numkit::Value symAssumeCond(const numkit::Value &condVal,
     for (keel::usize r = 0; r < M.rows(); ++r) {
         for (keel::usize col = 0; col < M.cols(); ++col) {
             const Expr e = M(r, col);
-            if (c.kind(e) == NodeKind::Func && c.childCount(e) == 2) {
-                const keel::String &fn = c.funcName(e);
+            if (c.kind(e) == NodeKind::Func && c.child_count(e) == 2) {
+                const keel::StringRef fn = c.func_name(e);
                 const Expr lhs = c.child(e, 0);
                 const Expr rhs = c.child(e, 1);
-                if (c.kind(lhs) == NodeKind::Symbol && c.isZero(rhs)) {
+                if (c.kind(lhs) == NodeKind::Symbol && c.is_zero(rhs)) {
                     if (fn == "__gt")
-                        c.assume(c.symbolName(lhs), AssumeDomain::Positive);
+                        c.assume(c.symbol_name(lhs), AssumeDomain::Positive);
                     else if (fn == "__ge")
-                        c.assume(c.symbolName(lhs), AssumeDomain::NonNegative);
+                        c.assume(c.symbol_name(lhs), AssumeDomain::NonNegative);
                     else if (fn == "__lt")
-                        c.assume(c.symbolName(lhs), AssumeDomain::Negative);
+                        c.assume(c.symbol_name(lhs), AssumeDomain::Negative);
                     else if (fn == "__le")
-                        c.assume(c.symbolName(lhs), AssumeDomain::Real);
-                } else if (c.kind(rhs) == NodeKind::Symbol && c.isZero(lhs)) {
+                        c.assume(c.symbol_name(lhs), AssumeDomain::Real);
+                } else if (c.kind(rhs) == NodeKind::Symbol && c.is_zero(lhs)) {
                     if (fn == "__lt")
-                        c.assume(c.symbolName(rhs), AssumeDomain::Positive);
+                        c.assume(c.symbol_name(rhs), AssumeDomain::Positive);
                     else if (fn == "__le")
-                        c.assume(c.symbolName(rhs), AssumeDomain::NonNegative);
+                        c.assume(c.symbol_name(rhs), AssumeDomain::NonNegative);
                     else if (fn == "__gt")
-                        c.assume(c.symbolName(rhs), AssumeDomain::Negative);
+                        c.assume(c.symbol_name(rhs), AssumeDomain::Negative);
                     else if (fn == "__ge")
-                        c.assume(c.symbolName(rhs), AssumeDomain::Real);
+                        c.assume(c.symbol_name(rhs), AssumeDomain::Real);
                 } else {
                     SymbolNameSet syms;
                     collectSymbolsRec(c, e, syms);
@@ -1520,7 +1520,7 @@ keel::String symEvalSource(const numkit::Value &v)
                (ch >= '0' && ch <= '9') || ch == '_';
     };
     auto fmtOne = [&](Expr e) -> keel::String {
-        keel::String s = c.toString(e);
+        keel::String s = c.to_string(e);
         // Replace standalone symbolic imaginary unit 'I' with '1i'.
         keel::String out;
         out.reserve(s.size() + 8);
@@ -1609,9 +1609,8 @@ numkit::Value symDouble(const numkit::Value &v,
             return Value::matrix(v.dims().rows(), v.dims().cols(), ValueType::DOUBLE, mr);
         if (n == 1 && v.dims().rows() == 1 && v.dims().cols() == 1) {
             Expr e = toSymExpr(v, c, "double");
-            keel::f64 val = 0.0;
-            if (c.evalDouble(e, {}, val))
-                return Value::scalar(val, mr);
+            if (auto valRes = c.eval_f64(e); valRes.is_ok())
+                return Value::scalar(*valRes, mr);
             keel::c64 z;
             if (evalComplexExprRec(c, e, z)) {
                 if (z.im == 0.0 || keel::abs(z.im) <= 1e-15 * keel::max(1.0, keel::abs(z.re)))
@@ -1619,7 +1618,7 @@ numkit::Value symDouble(const numkit::Value &v,
                 return Value::complexScalar(z.re, z.im, mr);
             }
             casFail("nk:double:unresolvedSymbol",
-                    keel::format("double: cannot convert symbolic expression '{}' to double", c.toString(e)));
+                    keel::format("double: cannot convert symbolic expression '{}' to double", c.to_string(e)));
         }
         keel::Array<keel::c64> cvals(mr);
         cvals.reserve(n);
@@ -1629,9 +1628,8 @@ numkit::Value symDouble(const numkit::Value &v,
             Expr e = (st && st->native)
                          ? static_cast<const SymPayload *>(st->native.get())->expr
                          : c.zero();
-            keel::f64 val = 0.0;
-            if (c.evalDouble(e, {}, val)) {
-                cvals.push_back(keel::c64(val, 0.0));
+            if (auto valRes = c.eval_f64(e); valRes.is_ok()) {
+                cvals.push_back(keel::c64(*valRes, 0.0));
                 continue;
             }
             keel::c64 z;
@@ -1644,7 +1642,7 @@ numkit::Value symDouble(const numkit::Value &v,
                 continue;
             }
             casFail("nk:double:unresolvedSymbol",
-                    keel::format("double: cannot convert symbolic element '{}' to double", c.toString(e)));
+                    keel::format("double: cannot convert symbolic element '{}' to double", c.to_string(e)));
         }
         if (anyComplex) {
             Value out = Value::matrix(v.dims().rows(), v.dims().cols(), ValueType::COMPLEX, mr);
@@ -1658,12 +1656,12 @@ numkit::Value symDouble(const numkit::Value &v,
         return out;
     }
     Expr e = parseExprFlexible(c, v.toString(), "double");
-    keel::f64 val = 0.0;
-    if (!c.evalDouble(e, {}, val)) {
+    auto valRes = c.eval_f64(e);
+    if (!valRes.is_ok()) {
         casFail("nk:double:unresolvedSymbol",
-                keel::format("double: cannot convert symbolic expression '{}' to double", c.toString(e)));
+                keel::format("double: cannot convert symbolic expression '{}' to double", c.to_string(e)));
     }
-    return Value::scalar(val, mr);
+    return Value::scalar(*valRes, mr);
 }
 
 namespace {
@@ -1712,15 +1710,15 @@ numkit::Value symVpa(keel::ArrayRef<numkit::Value> args,
         switch (c.kind(e)) {
         case NodeKind::Add: {
             keel::Array<Expr> parts;
-            parts.reserve(c.childCount(e));
-            for (keel::usize i = 0; i < c.childCount(e); ++i)
+            parts.reserve(c.child_count(e));
+            for (keel::usize i = 0; i < c.child_count(e); ++i)
                 parts.push_back(self(self, c.child(e, i)));
             return c.add(parts);
         }
         case NodeKind::Mul: {
             keel::Array<Expr> parts;
-            parts.reserve(c.childCount(e));
-            for (keel::usize i = 0; i < c.childCount(e); ++i)
+            parts.reserve(c.child_count(e));
+            for (keel::usize i = 0; i < c.child_count(e); ++i)
                 parts.push_back(self(self, c.child(e, i)));
             return c.mul(parts);
         }
@@ -1728,10 +1726,10 @@ numkit::Value symVpa(keel::ArrayRef<numkit::Value> args,
             return c.pow(self(self, c.child(e, 0)), self(self, c.child(e, 1)));
         case NodeKind::Func: {
             keel::Array<Expr> ch;
-            ch.reserve(c.childCount(e));
-            for (keel::usize i = 0; i < c.childCount(e); ++i)
+            ch.reserve(c.child_count(e));
+            for (keel::usize i = 0; i < c.child_count(e); ++i)
                 ch.push_back(self(self, c.child(e, i)));
-            return c.func(c.funcName(e), ch);
+            return c.func(c.func_name(e), ch);
         }
         default:
             return e;
@@ -1748,14 +1746,14 @@ numkit::Value symChar(const numkit::Value &v,
     Ctx &c = *ctxPtr;
     if (isSymValue(v)) {
         if (v.objectCount() == 1 && v.dims().rows() == 1 && v.dims().cols() == 1) {
-            return Value::fromString(c.toString(toSymExpr(v, c, "char")), mr);
+            return Value::fromString(c.to_string(toSymExpr(v, c, "char")), mr);
         }
-        return Value::fromString(toSymMatrix(v, c, "char").toString(c), mr);
+        return Value::fromString(toSymMatrix(v, c, "char").to_string(c), mr);
     }
     if (v.isChar() || v.isString())
         return Value::fromString(v.toString(), mr);
     Expr e = toSymExpr(v, c, "char");
-    return Value::fromString(c.toString(e), mr);
+    return Value::fromString(c.to_string(e), mr);
 }
 
 numkit::Value symLatex(const numkit::Value &v,
@@ -1765,7 +1763,7 @@ numkit::Value symLatex(const numkit::Value &v,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     Expr e = toSymExpr(v, c, "latex");
-    return Value::fromString(toLatex(c, e), mr);
+    return Value::fromString(to_latex(c, e), mr);
 }
 
 numkit::Value symCCode(const numkit::Value &v,
@@ -1775,7 +1773,7 @@ numkit::Value symCCode(const numkit::Value &v,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     Expr e = toSymExpr(v, c, "ccode");
-    return Value::fromString(toCCode(c, e), mr);
+    return Value::fromString(to_c_code(c, e), mr);
 }
 
 numkit::Value symPretty(const numkit::Value &v,
@@ -1786,14 +1784,14 @@ numkit::Value symPretty(const numkit::Value &v,
     Ctx &c = *ctxPtr;
     if (isSymValue(v)) {
         if (v.objectCount() == 1 && v.dims().rows() == 1 && v.dims().cols() == 1) {
-            return Value::fromString(c.toString(toSymExpr(v, c, "pretty")), mr);
+            return Value::fromString(c.to_string(toSymExpr(v, c, "pretty")), mr);
         }
-        return Value::fromString(toSymMatrix(v, c, "pretty").toString(c), mr);
+        return Value::fromString(toSymMatrix(v, c, "pretty").to_string(c), mr);
     }
     if (v.isChar() || v.isString())
         return Value::fromString(v.toString(), mr);
     Expr e = toSymExpr(v, c, "pretty");
-    return Value::fromString(c.toString(e), mr);
+    return Value::fromString(c.to_string(e), mr);
 }
 
 numkit::Value symSimplify(const numkit::Value &v,
@@ -1802,11 +1800,11 @@ numkit::Value symSimplify(const numkit::Value &v,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     return mapSymUnary(v, c, [&](Expr e) {
-        if (c.leafCount(e) > 256)
+        if (c.leaf_count(e) > 256)
             return e;
         SymbolNameSet syms;
         collectSymbolsRec(c, e, syms);
-        if (syms.size() > 6 && c.leafCount(e) > 64)
+        if (syms.size() > 6 && c.leaf_count(e) > 64)
             return e;
         Budget b(4096);
         return simplify(c, e, &b);
@@ -1834,8 +1832,8 @@ void symFactor(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
     if (args.size() >= 2) {
         vars = toSymVector(args[1], c, "factor");
     }
-    FactorMultiResult res = factorMulti(c, f, vars);
-    if (!res.proved()) {
+    FactorMultiResult res = factor_multi(c, f, vars);
+    if (!res.is_proved()) {
         outs[0] = fromSymExpr(ctxPtr, f, mr);
         if (nargout >= 2 && outs.size() >= 2)
             outs[1] = Value::scalar(1.0, mr);
@@ -1934,7 +1932,7 @@ numkit::Value symPartfrac(keel::ArrayRef<numkit::Value> args,
                                   : defaultSymVar(c, args[0]);
     return mapSymUnary(args[0], c, [&](Expr e) {
         Expr pf = partfrac(c, e, var);
-        return pf.isNull() ? e : pf;
+        return pf.is_null() ? e : pf;
     }, mr, "partfrac");
 }
 
@@ -1952,7 +1950,7 @@ Expr subsMultiRec(Ctx &c, Expr e, keel::ArrayRef<Expr> fromList, keel::ArrayRef<
     case NodeKind::RootOf:
         return e;
     case NodeKind::Func: {
-        if (c.funcName(e) == "diff" && (c.childCount(e) == 2 || c.childCount(e) == 3)) {
+        if (c.func_name(e) == "diff" && (c.child_count(e) == 2 || c.child_count(e) == 3)) {
             const Expr dvar = c.child(e, 1);
             for (keel::usize i = 0; i < fromList.size(); ++i) {
                 if (fromList[i] == dvar && fromList[i] != toList[i])
@@ -1960,10 +1958,10 @@ Expr subsMultiRec(Ctx &c, Expr e, keel::ArrayRef<Expr> fromList, keel::ArrayRef<
             }
         }
         keel::Array<Expr> kids;
-        kids.reserve(c.childCount(e));
-        for (keel::usize i = 0; i < c.childCount(e); ++i)
+        kids.reserve(c.child_count(e));
+        for (keel::usize i = 0; i < c.child_count(e); ++i)
             kids.push_back(subsMultiRec(c, c.child(e, i), fromList, toList));
-        return c.func(c.funcName(e), kids);
+        return c.func(c.func_name(e), kids);
     }
     case NodeKind::Pow:
         return c.pow(subsMultiRec(c, c.child(e, 0), fromList, toList),
@@ -1971,8 +1969,8 @@ Expr subsMultiRec(Ctx &c, Expr e, keel::ArrayRef<Expr> fromList, keel::ArrayRef<
     case NodeKind::Add:
     case NodeKind::Mul: {
         keel::Array<Expr> kids;
-        kids.reserve(c.childCount(e));
-        for (keel::usize i = 0; i < c.childCount(e); ++i)
+        kids.reserve(c.child_count(e));
+        for (keel::usize i = 0; i < c.child_count(e); ++i)
             kids.push_back(subsMultiRec(c, c.child(e, i), fromList, toList));
         return c.kind(e) == NodeKind::Add ? c.add(kids) : c.mul(kids);
     }
@@ -2098,12 +2096,12 @@ numkit::Value symSym2poly(keel::ArrayRef<numkit::Value> args,
     keel::f64 *dst = out.doubleDataMut();
     for (keel::usize i = 0; i < n; ++i) {
         const Expr &ce = res.dense[n - 1 - i];
-        keel::f64 val = 0.0;
-        if (!c.evalDouble(ce, {}, val)) {
+        auto valRes = c.eval_f64(ce);
+        if (!valRes.is_ok()) {
             casFail("nk:sym2poly:nonNumericCoeff",
-                    keel::format("sym2poly: polynomial coefficient '{}' is not numeric", c.toString(ce)));
+                    keel::format("sym2poly: polynomial coefficient '{}' is not numeric", c.to_string(ce)));
         }
-        dst[i] = val;
+        dst[i] = *valRes;
     }
     return out;
 }
@@ -2128,7 +2126,7 @@ numkit::Value symDiff(keel::ArrayRef<numkit::Value> args,
                     dv = sp->funParams[0];
             }
         }
-        if (dv.isNull())
+        if (dv.is_null())
             dv = defaultSymVar(c, args[0]);
         return dv;
     };
@@ -2183,11 +2181,11 @@ numkit::Value symDiff(keel::ArrayRef<numkit::Value> args,
             decltype(hasKnownBuiltinFunc) &isKnown;
             bool containsAbstract(Expr ex) const
             {
-                if (ex.isNull())
+                if (ex.is_null())
                     return false;
-                if (ctx.kind(ex) == NodeKind::Func && !isKnown(ctx.funcName(ex)))
+                if (ctx.kind(ex) == NodeKind::Func && !isKnown(ctx.func_name(ex)))
                     return true;
-                for (keel::usize i = 0; i < ctx.childCount(ex); ++i) {
+                for (keel::usize i = 0; i < ctx.child_count(ex); ++i) {
                     if (containsAbstract(ctx.child(ex, i)))
                         return true;
                 }
@@ -2205,22 +2203,22 @@ numkit::Value symDiff(keel::ArrayRef<numkit::Value> args,
                     return (ex == v) ? ctx.one() : ctx.zero();
                 case NodeKind::Add: {
                     keel::Array<Expr> parts;
-                    parts.reserve(ctx.childCount(ex));
-                    for (keel::usize i = 0; i < ctx.childCount(ex); ++i) {
+                    parts.reserve(ctx.child_count(ex));
+                    for (keel::usize i = 0; i < ctx.child_count(ex); ++i) {
                         Expr di = run(ctx.child(ex, i));
-                        if (di.isNull()) return Expr();
+                        if (di.is_null()) return Expr();
                         parts.push_back(di);
                     }
                     return ctx.add(parts);
                 }
                 case NodeKind::Mul: {
-                    const keel::usize n = ctx.childCount(ex);
+                    const keel::usize n = ctx.child_count(ex);
                     keel::Array<Expr> sumTerms;
                     sumTerms.reserve(n);
                     for (keel::usize i = 0; i < n; ++i) {
                         Expr di = run(ctx.child(ex, i));
-                        if (di.isNull()) return Expr();
-                        if (ctx.isZero(di)) continue;
+                        if (di.is_null()) return Expr();
+                        if (ctx.is_zero(di)) continue;
                         keel::Array<Expr> prod;
                         prod.reserve(n);
                         for (keel::usize j = 0; j < n; ++j)
@@ -2234,41 +2232,41 @@ numkit::Value symDiff(keel::ArrayRef<numkit::Value> args,
                     const Expr exp = ctx.child(ex, 1);
                     const Expr db = run(base);
                     const Expr de = run(exp);
-                    if (db.isNull() || de.isNull()) return Expr();
-                    if (ctx.isZero(de)) {
-                        if (ctx.isZero(db)) return ctx.zero();
+                    if (db.is_null() || de.is_null()) return Expr();
+                    if (ctx.is_zero(de)) {
+                        if (ctx.is_zero(db)) return ctx.zero();
                         return ctx.mul({exp, ctx.pow(base, ctx.add({exp, ctx.neg(ctx.one())})), db});
                     }
                     return ctx.mul({ex, ctx.add({ctx.mul({de, ctx.func("log", base)}),
                                                  ctx.div(ctx.mul({exp, db}), base)})});
                 }
                 case NodeKind::Func: {
-                    const keel::String &fn = ctx.funcName(ex);
-                    if (ctx.childCount(ex) == 2 &&
+                    const keel::StringRef fn = ctx.func_name(ex);
+                    if (ctx.child_count(ex) == 2 &&
                         (fn == "__eq" || fn == "__ne" || fn == "__lt" ||
                          fn == "__le" || fn == "__gt" || fn == "__ge")) {
                         Expr dl = run(ctx.child(ex, 0));
                         Expr dr = run(ctx.child(ex, 1));
-                        if (dl.isNull() || dr.isNull()) return Expr();
+                        if (dl.is_null() || dr.is_null()) return Expr();
                         return ctx.func(fn, dl, dr);
                     }
-                    if (fn == "diff" && ctx.childCount(ex) == 2) {
+                    if (fn == "diff" && ctx.child_count(ex) == 2) {
                         if (ctx.child(ex, 1) == v)
                             return ctx.func("diff", {ctx.child(ex, 0), v, ctx.number(keel::i64{2})});
                         Expr df = run(ctx.child(ex, 0));
-                        return ctx.isZero(df) ? ctx.zero() : ctx.func("diff", {ex, v});
+                        return ctx.is_zero(df) ? ctx.zero() : ctx.func("diff", {ex, v});
                     }
-                    if (fn == "diff" && ctx.childCount(ex) == 3) {
+                    if (fn == "diff" && ctx.child_count(ex) == 3) {
                         if (ctx.child(ex, 1) == v)
                             return ctx.func("diff", {ctx.child(ex, 0), v, ctx.add({ctx.child(ex, 2), ctx.one()})});
                         Expr df = run(ctx.child(ex, 0));
-                        return ctx.isZero(df) ? ctx.zero() : ctx.func("diff", {ex, v});
+                        return ctx.is_zero(df) ? ctx.zero() : ctx.func("diff", {ex, v});
                     }
-                    if (ctx.childCount(ex) == 1) {
+                    if (ctx.child_count(ex) == 1) {
                         const Expr u = ctx.child(ex, 0);
                         const Expr du = run(u);
-                        if (du.isNull()) return Expr();
-                        if (ctx.isZero(du)) return ctx.zero();
+                        if (du.is_null()) return Expr();
+                        if (ctx.is_zero(du)) return ctx.zero();
                         if (!isKnown(fn)) {
                             return (u == v) ? ctx.func("diff", ex, v)
                                             : ctx.mul({ctx.func("diff", ex, u), du});
@@ -2276,7 +2274,7 @@ numkit::Value symDiff(keel::ArrayRef<numkit::Value> args,
                         // Known unary function applied to abstract inner expression: chain rule
                         const Expr dummy = ctx.symbol("__nk_diff_u__");
                         const Expr outerD = ctx.diff(ctx.func(fn, dummy), dummy);
-                        if (outerD.isNull()) return Expr();
+                        if (outerD.is_null()) return Expr();
                         return ctx.mul({ctx.subs(outerD, dummy, u), du});
                     }
                     return Expr();
@@ -2293,7 +2291,7 @@ numkit::Value symDiff(keel::ArrayRef<numkit::Value> args,
         for (const auto &op : ops) {
             for (keel::i32 k = 0; k < op.order; ++k) {
                 cur = diffStep(cur, op.var);
-                if (cur.isNull()) {
+                if (cur.is_null()) {
                     casFail("nk:diff:unsupported", "diff: cannot differentiate expression");
                 }
             }
@@ -2357,11 +2355,11 @@ numkit::Value symInt(keel::ArrayRef<numkit::Value> args,
     struct ExpProductHelper {
         static bool mentions(const Ctx &ctx, Expr node, Expr sym)
         {
-            if (node.isNull())
+            if (node.is_null())
                 return false;
             if (node == sym)
                 return true;
-            for (keel::usize i = 0; i < ctx.childCount(node); ++i)
+            for (keel::usize i = 0; i < ctx.child_count(node); ++i)
                 if (mentions(ctx, ctx.child(node, i), sym))
                     return true;
             return false;
@@ -2369,13 +2367,13 @@ numkit::Value symInt(keel::ArrayRef<numkit::Value> args,
 
         static bool isInfLike(const Ctx &ctx, Expr node)
         {
-            if (node.isNull())
+            if (node.is_null())
                 return false;
             if (ctx.kind(node) == NodeKind::Symbol) {
-                const keel::StringRef nm = ctx.symbolName(node).as_ref();
+                const keel::StringRef nm = ctx.symbol_name(node);
                 return nm.equals_ignore_ascii_case("oo") || nm.equals_ignore_ascii_case("inf");
             }
-            for (keel::usize i = 0; i < ctx.childCount(node); ++i)
+            for (keel::usize i = 0; i < ctx.child_count(node); ++i)
                 if (isInfLike(ctx, ctx.child(node, i)))
                     return true;
             return false;
@@ -2385,8 +2383,8 @@ numkit::Value symInt(keel::ArrayRef<numkit::Value> args,
         {
             keel::Array<Expr> factors;
             if (ctx.kind(term) == NodeKind::Mul) {
-                factors.reserve(ctx.childCount(term));
-                for (keel::usize i = 0; i < ctx.childCount(term); ++i)
+                factors.reserve(ctx.child_count(term));
+                for (keel::usize i = 0; i < ctx.child_count(term); ++i)
                     factors.push_back(ctx.child(term, i));
             } else {
                 factors.push_back(term);
@@ -2398,12 +2396,12 @@ numkit::Value symInt(keel::ArrayRef<numkit::Value> args,
                 if (!mentions(ctx, fac, v)) {
                     constFactors.push_back(fac);
                 } else if (ctx.kind(fac) == NodeKind::Func &&
-                           ctx.funcName(fac) == "exp" && ctx.childCount(fac) == 1) {
+                           ctx.func_name(fac) == "exp" && ctx.child_count(fac) == 1) {
                     expArgs.push_back(ctx.child(fac, 0));
                 } else if (ctx.kind(fac) == NodeKind::Pow &&
                            ctx.kind(ctx.child(fac, 0)) == NodeKind::Func &&
-                           ctx.funcName(ctx.child(fac, 0)) == "exp" &&
-                           ctx.childCount(ctx.child(fac, 0)) == 1 &&
+                           ctx.func_name(ctx.child(fac, 0)) == "exp" &&
+                           ctx.child_count(ctx.child(fac, 0)) == 1 &&
                            !mentions(ctx, ctx.child(fac, 1), v)) {
                     expArgs.push_back(ctx.mul({ctx.child(fac, 1), ctx.child(ctx.child(fac, 0), 0)}));
                 } else {
@@ -2423,7 +2421,7 @@ numkit::Value symInt(keel::ArrayRef<numkit::Value> args,
                              ? ctx.one()
                              : (constFactors.size() == 1 ? constFactors[0] : ctx.mul(constFactors));
             Expr expNode = ctx.func("exp", combinedExp);
-            if (ctx.isZero(slope))
+            if (ctx.is_zero(slope))
                 out = ctx.mul({coeff, expNode, v});
             else
                 out = ctx.div(ctx.mul({coeff, expNode}), slope);
@@ -2434,8 +2432,8 @@ numkit::Value symInt(keel::ArrayRef<numkit::Value> args,
         {
             if (ctx.kind(expr) == NodeKind::Add) {
                 keel::Array<Expr> parts;
-                parts.reserve(ctx.childCount(expr));
-                for (keel::usize i = 0; i < ctx.childCount(expr); ++i) {
+                parts.reserve(ctx.child_count(expr));
+                for (keel::usize i = 0; i < ctx.child_count(expr); ++i) {
                     Expr p;
                     if (!integrateTerm(ctx, ctx.child(expr, i), v, p))
                         return false;
@@ -2458,23 +2456,23 @@ numkit::Value symInt(keel::ArrayRef<numkit::Value> args,
     if (!isDefinite) {
         return mapSymUnary(args[0], c, [&](Expr e) {
             RationalIntegral ri = integrate(c, e, var);
-            if (ri.proved())
-                return ri.F;
+            if (ri.is_proved())
+                return ri.antideriv;
             Expr expAntideriv;
             if (ExpProductHelper::integrate(c, e, var, expAntideriv))
                 return c.simplify(expAntideriv);
             casFail("nk:int:unevaluated",
                     keel::format("int: could not find closed-form antiderivative for '{}' ({})",
-                                 c.toString(e), ri.reason));
+                                 c.to_string(e), ri.reason));
         }, mr, "int");
     }
 
     return mapSymUnary(args[0], c, [&](Expr e) {
-        DefiniteIntegral di = definiteIntegrate(c, e, var, aBound, bBound);
-        if (di.status == DefiniteIntegral::Status::Divergent) {
+        DefiniteIntegral di = definite_integrate(c, e, var, aBound, bBound);
+        if (di.is_divergent()) {
             return c.symbol("oo");
         }
-        if (di.proved()) {
+        if (di.is_proved()) {
             return di.value;
         }
         if (!ExpProductHelper::isInfLike(c, aBound) && !ExpProductHelper::isInfLike(c, bBound)) {
@@ -2524,11 +2522,11 @@ numkit::Value symLimit(keel::ArrayRef<numkit::Value> args,
     }
 
     LimitResult res = (dir == 0) ? limit(c, f, var, x0)
-                                 : limitOneSided(c, f, var, x0, dir);
-    if (res.status == LimitResult::Status::Divergent) {
+                                 : limit_one_sided(c, f, var, x0, dir);
+    if (res.is_divergent()) {
         return fromSymExpr(ctxPtr, c.symbol("inf"), mr);
     }
-    if (!res.proved()) {
+    if (!res.is_proved()) {
         casFail("nk:limit:unevaluated",
                 keel::format("limit: could not determine symbolic limit ({})", res.reason));
     }
@@ -2592,11 +2590,11 @@ numkit::Value symTaylor(keel::ArrayRef<numkit::Value> args,
         }
     }
 
-    Expr out = taylor(c, f, var, x0, order);
-    if (out.isNull()) {
+    auto out = taylor(c, f, var, x0, order);
+    if (!out.is_ok()) {
         casFail("nk:taylor:failed", "taylor: series expansion failed (pole or branch point at expansion point)");
     }
-    return fromSymExpr(ctxPtr, out, mr);
+    return fromSymExpr(ctxPtr, *out, mr);
 }
 
 numkit::Value symLaurent(keel::ArrayRef<numkit::Value> args,
@@ -2610,11 +2608,11 @@ numkit::Value symLaurent(keel::ArrayRef<numkit::Value> args,
     Expr var = (args.size() >= 2) ? toSymExpr(args[1], c, "laurent") : defaultSymVar(c, args[0]);
     Expr x0 = (args.size() >= 3) ? toSymExpr(args[2], c, "laurent") : c.zero();
     keel::i32 order = (args.size() >= 4) ? keel::as<keel::i32>(args[3].toScalar()) : 5;
-    Expr out = laurent(c, f, var, x0, order);
-    if (out.isNull()) {
+    auto out = laurent(c, f, var, x0, order);
+    if (!out.is_ok()) {
         casFail("nk:laurent:failed", "laurent: series expansion failed");
     }
-    return fromSymExpr(ctxPtr, out, mr);
+    return fromSymExpr(ctxPtr, *out, mr);
 }
 
 numkit::Value symMtaylor(keel::ArrayRef<numkit::Value> args,
@@ -2638,11 +2636,11 @@ numkit::Value symMtaylor(keel::ArrayRef<numkit::Value> args,
         x0s = toSymVector(args[2], c, "mtaylor");
         order = keel::as<keel::i32>(args[3].toScalar());
     }
-    Expr out = mtaylor(c, f, vars, x0s, order);
-    if (out.isNull()) {
+    auto out = mtaylor(c, f, vars, x0s, order);
+    if (!out.is_ok()) {
         casFail("nk:mtaylor:failed", "mtaylor: multivariate Taylor expansion failed");
     }
-    return fromSymExpr(ctxPtr, out, mr);
+    return fromSymExpr(ctxPtr, *out, mr);
 }
 
 void symPade(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
@@ -2661,8 +2659,8 @@ void symPade(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
         keel::Array<Expr> ord = toSymVector(args[3], c, "pade");
         if (ord.size() == 2) {
             keel::f64 md = 3.0, nd = 3.0;
-            c.evalDouble(ord[0], {}, md);
-            c.evalDouble(ord[1], {}, nd);
+            if (auto r0 = c.eval_f64(ord[0]); r0.is_ok()) md = *r0;
+            if (auto r1 = c.eval_f64(ord[1]); r1.is_ok()) nd = *r1;
             m = keel::as<keel::i32>(md);
             n = keel::as<keel::i32>(nd);
         } else {
@@ -2674,7 +2672,7 @@ void symPade(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
         n = keel::as<keel::i32>(args[4].toScalar());
     }
     PadeResult res = pade(c, f, var, x0, m, n);
-    if (!res.proved()) {
+    if (!res.is_proved()) {
         casFail("nk:pade:failed", keel::format("pade: could not construct Pade approximant ({})", res.reason));
     }
     if (nargout == 2 && outs.size() >= 2) {
@@ -2699,11 +2697,11 @@ numkit::Value symResidue(keel::ArrayRef<numkit::Value> args,
     Expr f = toSymExpr(args[0], c, "residue");
     Expr var = (args.size() >= 2) ? toSymExpr(args[1], c, "residue") : defaultSymVar(c, args[0]);
     Expr z0 = (args.size() >= 3) ? toSymExpr(args[2], c, "residue") : c.zero();
-    Expr out = residue(c, f, var, z0);
-    if (out.isNull()) {
+    auto out = residue(c, f, var, z0);
+    if (!out.is_ok()) {
         casFail("nk:residue:failed", "residue: could not compute symbolic residue");
     }
-    return fromSymExpr(ctxPtr, out, mr);
+    return fromSymExpr(ctxPtr, *out, mr);
 }
 
 numkit::Value symSymsum(keel::ArrayRef<numkit::Value> args,
@@ -2725,10 +2723,10 @@ numkit::Value symSymsum(keel::ArrayRef<numkit::Value> args,
         b = toSymExpr(args[3], c, "symsum");
     }
     SymSumResult res = symsum(c, f, var, a, b);
-    if (res.status == SymSumResult::Status::Divergent) {
+    if (res.is_divergent()) {
         return fromSymExpr(ctxPtr, c.symbol("inf"), mr);
     }
-    if (!res.proved()) {
+    if (!res.is_proved()) {
         casFail("nk:symsum:unevaluated", keel::format("symsum: could not evaluate symbolic sum ({})", res.reason));
     }
     return fromSymExpr(ctxPtr, res.value, mr);
@@ -2745,11 +2743,11 @@ numkit::Value symFiniteDiff(keel::ArrayRef<numkit::Value> args,
     Expr var = (args.size() >= 2) ? toSymExpr(args[1], c, "finitediff") : defaultSymVar(c, args[0]);
     keel::i32 order = (args.size() >= 3) ? keel::as<keel::i32>(args[2].toScalar()) : 1;
     Expr step = (args.size() >= 4) ? toSymExpr(args[3], c, "finitediff") : c.one();
-    Expr out = finiteDiff(c, f, var, order, step);
-    if (out.isNull()) {
+    auto out = finite_diff(c, f, var, order, step);
+    if (!out.is_ok()) {
         casFail("nk:finitediff:failed", "finitediff: invalid order or variable");
     }
-    return fromSymExpr(ctxPtr, out, mr);
+    return fromSymExpr(ctxPtr, *out, mr);
 }
 
 numkit::Value symEulerMaclaurin(keel::ArrayRef<numkit::Value> args,
@@ -2764,11 +2762,11 @@ numkit::Value symEulerMaclaurin(keel::ArrayRef<numkit::Value> args,
     Expr a = toSymExpr(args[2], c, "eulermaclaurin");
     Expr b = toSymExpr(args[3], c, "eulermaclaurin");
     keel::i32 order = (args.size() >= 5) ? keel::as<keel::i32>(args[4].toScalar()) : 4;
-    EulerMaclaurinResult res = eulerMaclaurin(c, f, var, a, b, order);
-    if (res.approximation.isNull()) {
+    auto res = euler_maclaurin(c, f, var, a, b, order);
+    if (!res.is_ok() || res->approximation.is_null()) {
         casFail("nk:eulermaclaurin:failed", "eulermaclaurin: could not construct Euler-Maclaurin expansion");
     }
-    return fromSymExpr(ctxPtr, res.approximation, mr);
+    return fromSymExpr(ctxPtr, res->approximation, mr);
 }
 
 void symSolve(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
@@ -2790,7 +2788,7 @@ void symSolve(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
                 if (!st || !st->native)
                     return false;
                 const Expr e = static_cast<const SymPayload *>(st->native.get())->expr;
-                if (c.kind(e) != NodeKind::Symbol || isReservedConstantSymbol(c.symbolName(e)))
+                if (c.kind(e) != NodeKind::Symbol || isReservedConstantSymbol(c.symbol_name(e)))
                     return false;
             }
             return true;
@@ -2851,7 +2849,7 @@ void symSolve(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
     for (keel::usize i = 0; i < varStart; ++i) {
         keel::Array<Expr> part = toSymVector(args[i], c, "solve");
         for (Expr e : part) {
-            if (c.kind(e) == NodeKind::Func && c.childCount(e) == 2 && c.funcName(e) == "__eq")
+            if (c.kind(e) == NodeKind::Func && c.child_count(e) == 2 && c.func_name(e) == "__eq")
                 e = c.add({c.child(e, 0), c.neg(c.child(e, 1))});
             eqs.push_back(e);
         }
@@ -2884,7 +2882,7 @@ void symSolve(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
     };
 
     if (eqs.size() == 1 && vars.size() == 1) {
-        keel::Array<Expr> roots = solveSymbolic(c, eqs[0], vars[0]);
+        keel::Array<Expr> roots = solve_symbolic(c, eqs[0], vars[0]);
         if (realOnly) {
             keel::Array<Expr> filtered;
             for (Expr r : roots)
@@ -2895,7 +2893,7 @@ void symSolve(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
         return;
     }
 
-    keel::Array<keel::Array<Expr>> tuples = solveSystem(c, eqs, vars);
+    keel::Array<keel::Array<Expr>> tuples = solve_system(c, eqs, vars);
     if (realOnly) {
         keel::Array<keel::Array<Expr>> filtered;
         for (auto &t : tuples) {
@@ -2928,7 +2926,7 @@ void symSolve(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
             if (j < t.size())
                 colVec.push_back(t[j]);
         const keel::String vname = (c.kind(vars[j]) == NodeKind::Symbol)
-                                       ? c.symbolName(vars[j]).clone()
+                                       ? keel::String::from(c.symbol_name(vars[j]))
                                        : keel::format("x{}", j + 1);
         s.field(vname) = fromSymVector(ctxPtr, colVec, /*column=*/true, mr);
     }
@@ -2964,8 +2962,8 @@ numkit::Value symGroebner(keel::ArrayRef<numkit::Value> args,
             casFail("nk:groebner:invalidOrder",
                     "groebner: monomial order must be 'lex' or 'grevlex'");
     }
-    GroebnerResult res = groebnerBasis(c, polys, vars, ord);
-    if (!res.proved()) {
+    GroebnerResult res = groebner_basis(c, polys, vars, ord);
+    if (!res.is_proved()) {
         casFail("nk:groebner:failed", keel::format("groebner: failed to compute Groebner basis ({})", res.reason));
     }
     return fromSymVector(ctxPtr, res.basis, /*column=*/false, mr);
@@ -2997,11 +2995,11 @@ numkit::Value symPolyReduce(keel::ArrayRef<numkit::Value> args,
         if (oStr.as_ref() == "grevlex" || oStr.as_ref() == "grlex")
             ord = MonomialOrder::GrevLex;
     }
-    Expr out = polyReduceMulti(c, f, G, vars, ord);
-    if (out.isNull()) {
+    auto out = poly_reduce_multi(c, f, G, vars, ord);
+    if (!out.is_ok()) {
         casFail("nk:polyreduce:failed", "polyreduce: inputs must be polynomials in the specified variables");
     }
-    return fromSymExpr(ctxPtr, out, mr);
+    return fromSymExpr(ctxPtr, *out, mr);
 }
 
 namespace {
@@ -3160,11 +3158,11 @@ void symSurfaceIntegral_argcheck(keel::ArrayRef<Value> args)
 
 bool exprMentionsSymbol(const Ctx &c, Expr e, Expr sym)
 {
-    if (e.isNull())
+    if (e.is_null())
         return false;
     if (e == sym)
         return true;
-    const keel::usize n = c.childCount(e);
+    const keel::usize n = c.child_count(e);
     for (keel::usize i = 0; i < n; ++i)
         if (exprMentionsSymbol(c, c.child(e, i), sym))
             return true;
@@ -3371,7 +3369,7 @@ bool solveParsedOdeExpr(keel::Arc<Ctx> ctxPtr, Expr eq, keel::StringRef depName,
             Expr atX0 = c.simplify(c.subs(d, xSym, ics[i].x0));
             icEqs.push_back(c.add({atX0, c.neg(ics[i].val)}));
         }
-        auto sol = solveSystem(c, icEqs, constVars);
+        auto sol = solve_system(c, icEqs, constVars);
         if (sol.empty() || sol[0].size() != constVars.size())
             return generalSol;
         Expr res = generalSol;
@@ -3382,15 +3380,15 @@ bool solveParsedOdeExpr(keel::Arc<Ctx> ctxPtr, Expr eq, keel::StringRef depName,
 
     if (maxOrder == 1) {
         Expr a1, rest;
-        if (!extractLinearInSym(c, eq, derivSym(1), a1, rest) || c.isZero(a1))
+        if (!extractLinearInSym(c, eq, derivSym(1), a1, rest) || c.is_zero(a1))
             casFail("nk:dsolve:failed", "dsolve: could not isolate 1st derivative");
         Expr rhs = c.simplify(c.neg(c.div(rest, a1)));
         OdeResult res;
         if (ics.size() == 1 && ics[0].order == 0) {
-            res = dsolve1IVP(c, rhs, xSym, ySym, ics[0].x0, ics[0].val);
-            if (!res.proved()) {
+            res = dsolve1_ivp(c, rhs, xSym, ySym, ics[0].x0, ics[0].val);
+            if (!res.is_proved()) {
                 OdeResult gen = dsolve1(c, rhs, xSym, ySym);
-                if (gen.proved()) {
+                if (gen.is_proved()) {
                     outVal = fromSymExpr(ctxPtr, applyBoundaryIcs(gen.y), mr);
                     return true;
                 }
@@ -3398,7 +3396,7 @@ bool solveParsedOdeExpr(keel::Arc<Ctx> ctxPtr, Expr eq, keel::StringRef depName,
         } else {
             res = dsolve1(c, rhs, xSym, ySym);
         }
-        if (!res.proved())
+        if (!res.is_proved())
             casFail("nk:dsolve:failed", keel::format("dsolve: could not solve 1st-order ODE ({})", res.reason));
         outVal = fromSymExpr(ctxPtr, res.y, mr);
         return true;
@@ -3406,7 +3404,7 @@ bool solveParsedOdeExpr(keel::Arc<Ctx> ctxPtr, Expr eq, keel::StringRef depName,
 
     if (maxOrder == 2) {
         Expr a2, r2;
-        if (!extractLinearInSym(c, eq, derivSym(2), a2, r2) || c.isZero(a2))
+        if (!extractLinearInSym(c, eq, derivSym(2), a2, r2) || c.is_zero(a2))
             casFail("nk:dsolve:failed", "dsolve: could not isolate 2nd derivative");
         Expr a1, r1, a0, r0;
         const bool isLin = extractLinearInSym(c, r2, derivSym(1), a1, r1) &&
@@ -3421,7 +3419,7 @@ bool solveParsedOdeExpr(keel::Arc<Ctx> ctxPtr, Expr eq, keel::StringRef depName,
                     if (ics[k].order == 0) i0 = k;
                     else if (ics[k].order == 1) i1 = k;
                 }
-                if (i0 >= 0 && i1 >= 0 && c.isZero(c.simplify(c.add({ics[i0].x0, c.neg(ics[i1].x0)})))) {
+                if (i0 >= 0 && i1 >= 0 && c.is_zero(c.simplify(c.add({ics[i0].x0, c.neg(ics[i1].x0)})))) {
                     hasSamePointIvp = true;
                     x0 = ics[i0].x0;
                     y0 = ics[i0].val;
@@ -3430,30 +3428,30 @@ bool solveParsedOdeExpr(keel::Arc<Ctx> ctxPtr, Expr eq, keel::StringRef depName,
             }
             OdeResult res;
             if (hasSamePointIvp) {
-                res = dsolve2LinearIVP(c, a2, a1, a0, f, xSym, x0, y0, dy0);
-                if (!res.proved())
-                    res = dsolve2EulerCauchyIVP(c, a2, a1, a0, f, xSym, x0, y0, dy0);
-                if (!res.proved())
-                    res = dsolve2SpecialIVP(c, a2, a1, a0, f, xSym, x0, y0, dy0);
-                if (!res.proved()) {
+                res = dsolve2_linear_ivp(c, a2, a1, a0, f, xSym, x0, y0, dy0);
+                if (!res.is_proved())
+                    res = dsolve2_euler_cauchy_ivp(c, a2, a1, a0, f, xSym, x0, y0, dy0);
+                if (!res.is_proved())
+                    res = dsolve2_special_ivp(c, a2, a1, a0, f, xSym, x0, y0, dy0);
+                if (!res.is_proved()) {
                     keel::Array<Expr> cf = {a2, a1, a0};
                     keel::Array<Expr> iv = {y0, dy0};
-                    res = dsolveNLinearIVP(c, cf, f, xSym, x0, iv);
+                    res = dsolve_n_linear_ivp(c, cf, f, xSym, x0, iv);
                 }
             } else {
-                res = dsolve2Linear(c, a2, a1, a0, f, xSym);
-                if (!res.proved())
-                    res = dsolve2EulerCauchy(c, a2, a1, a0, f, xSym);
-                if (!res.proved())
-                    res = dsolve2Special(c, a2, a1, a0, f, xSym);
-                if (!res.proved()) {
+                res = dsolve2_linear(c, a2, a1, a0, f, xSym);
+                if (!res.is_proved())
+                    res = dsolve2_euler_cauchy(c, a2, a1, a0, f, xSym);
+                if (!res.is_proved())
+                    res = dsolve2_special(c, a2, a1, a0, f, xSym);
+                if (!res.is_proved()) {
                     keel::Array<Expr> cf = {a2, a1, a0};
-                    res = dsolveNLinear(c, cf, f, xSym);
+                    res = dsolve_n_linear(c, cf, f, xSym);
                 }
-                if (res.proved() && !ics.empty())
+                if (res.is_proved() && !ics.empty())
                     res.y = applyBoundaryIcs(res.y);
             }
-            if (!res.proved())
+            if (!res.is_proved())
                 casFail("nk:dsolve:failed", keel::format("dsolve: could not solve 2nd-order ODE ({})", res.reason));
             outVal = fromSymExpr(ctxPtr, res.y, mr);
             return true;
@@ -3468,11 +3466,11 @@ bool solveParsedOdeExpr(keel::Arc<Ctx> ctxPtr, Expr eq, keel::StringRef depName,
                 else if (ics[k].order == 1) i1 = k;
             }
             if (i0 >= 0 && i1 >= 0)
-                res = dsolve2NonlinearIVP(c, rhs, xSym, ySym, dySym, ics[i0].x0, ics[i0].val, ics[i1].val);
+                res = dsolve2_nonlinear_ivp(c, rhs, xSym, ySym, dySym, ics[i0].x0, ics[i0].val, ics[i1].val);
         }
-        if (!res.proved())
-            res = dsolve2Nonlinear(c, rhs, xSym, ySym, dySym);
-        if (!res.proved())
+        if (!res.is_proved())
+            res = dsolve2_nonlinear(c, rhs, xSym, ySym, dySym);
+        if (!res.is_proved())
             casFail("nk:dsolve:failed", keel::format("dsolve: could not solve 2nd-order nonlinear ODE ({})", res.reason));
         outVal = fromSymExpr(ctxPtr, res.y, mr);
         return true;
@@ -3500,7 +3498,7 @@ bool solveParsedOdeExpr(keel::Arc<Ctx> ctxPtr, Expr eq, keel::StringRef depName,
                 sameX0 = false;
                 break;
             }
-            if (!c.isZero(c.simplify(c.add({ic.x0, c.neg(x0)})))) {
+            if (!c.is_zero(c.simplify(c.add({ic.x0, c.neg(x0)})))) {
                 sameX0 = false;
                 break;
             }
@@ -3508,14 +3506,14 @@ bool solveParsedOdeExpr(keel::Arc<Ctx> ctxPtr, Expr eq, keel::StringRef depName,
             initVals[keel::as<keel::usize>(ic.order)] = ic.val;
         }
         if (sameX0)
-            res = dsolveNLinearIVP(c, cf, f, xSym, x0, initVals);
+            res = dsolve_n_linear_ivp(c, cf, f, xSym, x0, initVals);
     }
-    if (!res.proved()) {
-        res = dsolveNLinear(c, cf, f, xSym);
-        if (res.proved() && !ics.empty())
+    if (!res.is_proved()) {
+        res = dsolve_n_linear(c, cf, f, xSym);
+        if (res.is_proved() && !ics.empty())
             res.y = applyBoundaryIcs(res.y);
     }
-    if (!res.proved())
+    if (!res.is_proved())
         casFail("nk:dsolve:failed", keel::format("dsolve: N-th order ODE solve failed ({})", res.reason));
     outVal = fromSymExpr(ctxPtr, res.y, mr);
     return true;
@@ -3664,11 +3662,15 @@ bool solveOdeSystem(keel::Arc<Ctx> ctxPtr,
         fRaw.at(i, 0) = c.simplify(c.neg(rem));
     }
 
-    const SymMatrix Minv = inv(c, M);
-    if (Minv.empty())
+    const auto MinvRes = inv(c, M);
+    if (!MinvRes.is_ok() || MinvRes->empty())
         return false;
-    const SymMatrix Atop = Minv.mul(c, K);
-    const SymMatrix ftop = Minv.mul(c, fRaw);
+    const auto AtopRes = MinvRes->mul(c, K);
+    const auto ftopRes = MinvRes->mul(c, fRaw);
+    if (!AtopRes.is_ok() || !ftopRes.is_ok())
+        return false;
+    const SymMatrix &Atop = *AtopRes;
+    const SymMatrix &ftop = *ftopRes;
 
     SymMatrix Asys(nStates, nStates, c.zero());
     keel::Array<Expr> Fsys(nStates, c.zero());
@@ -3681,7 +3683,7 @@ bool solveOdeSystem(keel::Arc<Ctx> ctxPtr,
         for (keel::usize l = 0; l < nStates; ++l)
             Asys.at(targetRow, l) = c.simplify(Atop.at(k, l));
         Fsys[targetRow] = c.simplify(ftop.at(k, 0));
-        if (!c.isZero(Fsys[targetRow]))
+        if (!c.is_zero(Fsys[targetRow]))
             hasForcing = true;
     }
 
@@ -3699,7 +3701,7 @@ bool solveOdeSystem(keel::Arc<Ctx> ctxPtr,
                     if (!haveX0) {
                         commonX0 = ic.x0;
                         haveX0 = true;
-                    } else if (!c.isZero(c.simplify(c.add({ic.x0, c.neg(commonX0)})))) {
+                    } else if (!c.is_zero(c.simplify(c.add({ic.x0, c.neg(commonX0)})))) {
                         hasCompleteIvp = false;
                         break;
                     }
@@ -3720,8 +3722,8 @@ bool solveOdeSystem(keel::Arc<Ctx> ctxPtr,
     //   q(t) = (c1(tau)*P1 + c2(tau)*P2)*q0 + (s1(tau)*P1 + s2(tau)*P2)*v0
     // Runs before general 4x4 matrixExp to keep real trig form (no complex exp noise) and ms latency.
     if (m == 2 && maxOrders[0] == 2 && maxOrders[1] == 2 && !hasForcing &&
-        c.isZero(Asys.at(1, 1)) && c.isZero(Asys.at(1, 3)) &&
-        c.isZero(Asys.at(3, 1)) && c.isZero(Asys.at(3, 3))) {
+        c.is_zero(Asys.at(1, 1)) && c.is_zero(Asys.at(1, 3)) &&
+        c.is_zero(Asys.at(3, 1)) && c.is_zero(Asys.at(3, 3))) {
         const Expr k00 = Asys.at(1, 0);
         const Expr k01 = Asys.at(1, 2);
         const Expr k10 = Asys.at(3, 0);
@@ -3807,15 +3809,15 @@ bool solveOdeSystem(keel::Arc<Ctx> ctxPtr,
     OdeSystemResult sysRes;
     if (hasCompleteIvp) {
         sysRes = hasForcing
-                     ? dsolveSystem1LinearIVP(c, Asys, Fsys, xSym, commonX0, z0)
-                     : dsolveSystem1LinearIVP(c, Asys, xSym, commonX0, z0);
+                     ? dsolve_system1_linear_ivp(c, Asys, Fsys, xSym, commonX0, z0)
+                     : dsolve_system1_linear_ivp(c, Asys, xSym, commonX0, z0);
     } else {
         sysRes = hasForcing
-                     ? dsolveSystem1Linear(c, Asys, Fsys, xSym)
-                     : dsolveSystem1Linear(c, Asys, xSym);
+                     ? dsolve_system1_linear(c, Asys, Fsys, xSym)
+                     : dsolve_system1_linear(c, Asys, xSym);
     }
 
-    if (sysRes.proved() && sysRes.y.size() == nStates) {
+    if (sysRes.is_proved() && sysRes.y.size() == nStates) {
         Value st = Value::structure(mr);
         for (keel::usize k = 0; k < m; ++k)
             st.field(depNames[k].as_ref()) = fromSymExpr(ctxPtr, sysRes.y[stateOffsets[k]], mr);
@@ -3970,33 +3972,32 @@ void scanSymOdeDiffsAll(const Ctx &c, Expr e,
                         keel::Array<keel::i32> &maxOrders,
                         Expr &indepSym)
 {
-    if (e.isNull())
+    if (e.is_null())
         return;
-    if (c.kind(e) == NodeKind::Func && c.funcName(e) == "diff" &&
-        (c.childCount(e) == 2 || c.childCount(e) == 3)) {
+    if (c.kind(e) == NodeKind::Func && c.func_name(e) == "diff" &&
+        (c.child_count(e) == 2 || c.child_count(e) == 3)) {
         const Expr target = c.child(e, 0);
         const Expr var = c.child(e, 1);
-        if (c.kind(target) == NodeKind::Func && c.childCount(target) == 1 &&
+        if (c.kind(target) == NodeKind::Func && c.child_count(target) == 1 &&
             c.kind(var) == NodeKind::Symbol && c.child(target, 0) == var) {
             keel::i32 ord = 1;
-            if (c.childCount(e) == 3 && c.kind(c.child(e, 2)) == NodeKind::Number) {
-                keel::i64 k = 1;
-                if (c.numberValue(c.child(e, 2)).fitsInt64(k))
-                    ord = keel::as<keel::i32>(k);
+            if (c.child_count(e) == 3 && c.kind(c.child(e, 2)) == NodeKind::Number) {
+                if (auto kRes = c.number_value(c.child(e, 2)).to_i64(); kRes.is_ok())
+                    ord = keel::as<keel::i32>(*kRes);
             }
-            if (indepSym.isNull())
+            if (indepSym.is_null())
                 indepSym = var;
             if (var == indepSym) {
-                const keel::String &dep = c.funcName(target);
+                const keel::StringRef dep = c.func_name(target);
                 keel::usize idx = depNames.size();
                 for (keel::usize k = 0; k < depNames.size(); ++k) {
-                    if (depNames[k] == dep) {
+                    if (depNames[k].as_ref() == dep) {
                         idx = k;
                         break;
                     }
                 }
                 if (idx == depNames.size()) {
-                    depNames.push_back(dep.clone());
+                    depNames.push_back(keel::String::from(dep));
                     maxOrders.push_back(ord);
                 } else if (ord > maxOrders[idx]) {
                     maxOrders[idx] = ord;
@@ -4005,46 +4006,45 @@ void scanSymOdeDiffsAll(const Ctx &c, Expr e,
             return;
         }
     }
-    for (keel::usize i = 0; i < c.childCount(e); ++i)
+    for (keel::usize i = 0; i < c.child_count(e); ++i)
         scanSymOdeDiffsAll(c, c.child(e, i), depNames, maxOrders, indepSym);
 }
 
 // Replace `y(t)` -> `y`, `diff(y(t), t)` -> `Dy`, `diff(y(t), t, k)` -> `D<k>y`.
 Expr replaceSymOdeFuncs(Ctx &c, Expr e, keel::StringRef depName, Expr indepSym)
 {
-    if (e.isNull())
+    if (e.is_null())
         return e;
     const NodeKind k = c.kind(e);
     if (k == NodeKind::Func) {
-        const keel::String &fn = c.funcName(e);
-        if (fn == "diff" && (c.childCount(e) == 2 || c.childCount(e) == 3)) {
+        const keel::StringRef fn = c.func_name(e);
+        if (fn == "diff" && (c.child_count(e) == 2 || c.child_count(e) == 3)) {
             const Expr target = c.child(e, 0);
             const Expr var = c.child(e, 1);
-            if (c.kind(target) == NodeKind::Func && c.childCount(target) == 1 &&
-                c.funcName(target) == depName && var == indepSym && c.child(target, 0) == indepSym) {
+            if (c.kind(target) == NodeKind::Func && c.child_count(target) == 1 &&
+                c.func_name(target) == depName && var == indepSym && c.child(target, 0) == indepSym) {
                 keel::i32 ord = 1;
-                if (c.childCount(e) == 3 && c.kind(c.child(e, 2)) == NodeKind::Number) {
-                    keel::i64 kv = 1;
-                    if (c.numberValue(c.child(e, 2)).fitsInt64(kv))
-                        ord = keel::as<keel::i32>(kv);
+                if (c.child_count(e) == 3 && c.kind(c.child(e, 2)) == NodeKind::Number) {
+                    if (auto kvRes = c.number_value(c.child(e, 2)).to_i64(); kvRes.is_ok())
+                        ord = keel::as<keel::i32>(*kvRes);
                 }
                 if (ord == 1)
                     return c.symbol(keel::format("D{}", depName));
                 return c.symbol(keel::format("D{}{}", ord, depName));
             }
         }
-        if (fn == depName && c.childCount(e) == 1 && c.child(e, 0) == indepSym)
+        if (fn == depName && c.child_count(e) == 1 && c.child(e, 0) == indepSym)
             return c.symbol(depName);
         keel::Array<Expr> kids;
-        kids.reserve(c.childCount(e));
-        for (keel::usize i = 0; i < c.childCount(e); ++i)
+        kids.reserve(c.child_count(e));
+        for (keel::usize i = 0; i < c.child_count(e); ++i)
             kids.push_back(replaceSymOdeFuncs(c, c.child(e, i), depName, indepSym));
         return c.func(fn, kids);
     }
     if (k == NodeKind::Add || k == NodeKind::Mul) {
         keel::Array<Expr> kids;
-        kids.reserve(c.childCount(e));
-        for (keel::usize i = 0; i < c.childCount(e); ++i)
+        kids.reserve(c.child_count(e));
+        for (keel::usize i = 0; i < c.child_count(e); ++i)
             kids.push_back(replaceSymOdeFuncs(c, c.child(e, i), depName, indepSym));
         return (k == NodeKind::Add) ? c.add(kids) : c.mul(kids);
     }
@@ -4057,35 +4057,34 @@ Expr replaceSymOdeFuncs(Ctx &c, Expr e, keel::StringRef depName, Expr indepSym)
 
 bool tryMatchSymIc(const Ctx &c, Expr eq, keel::StringRef depName, Expr indepSym, ParsedDsolveIc &icOut)
 {
-    if (c.kind(eq) != NodeKind::Func || c.funcName(eq) != "__eq" || c.childCount(eq) != 2)
+    if (c.kind(eq) != NodeKind::Func || c.func_name(eq) != "__eq" || c.child_count(eq) != 2)
         return false;
     auto matchSide = [&](Expr side, Expr other) -> bool {
         // y(x0) == val
-        if (c.kind(side) == NodeKind::Func && c.funcName(side) == depName &&
-            c.childCount(side) == 1 && c.child(side, 0) != indepSym) {
+        if (c.kind(side) == NodeKind::Func && c.func_name(side) == depName &&
+            c.child_count(side) == 1 && c.child(side, 0) != indepSym) {
             icOut.order = 0;
             icOut.x0 = c.child(side, 0);
             icOut.val = other;
             return true;
         }
         // subs(diff(y(t), t [, k]), t, x0) == val (produced by Dy = diff(y, t); Dy(x0) == val)
-        if (c.kind(side) == NodeKind::Func && c.funcName(side) == "subs" &&
-            c.childCount(side) == 3) {
+        if (c.kind(side) == NodeKind::Func && c.func_name(side) == "subs" &&
+            c.child_count(side) == 3) {
             const Expr inner = c.child(side, 0);
             const Expr var = c.child(side, 1);
             const Expr x0 = c.child(side, 2);
             if (var == indepSym && x0 != indepSym &&
-                c.kind(inner) == NodeKind::Func && c.funcName(inner) == "diff" &&
-                (c.childCount(inner) == 2 || c.childCount(inner) == 3) &&
+                c.kind(inner) == NodeKind::Func && c.func_name(inner) == "diff" &&
+                (c.child_count(inner) == 2 || c.child_count(inner) == 3) &&
                 c.child(inner, 1) == indepSym) {
                 const Expr target = c.child(inner, 0);
-                if (c.kind(target) == NodeKind::Func && c.funcName(target) == depName &&
-                    c.childCount(target) == 1 && c.child(target, 0) == indepSym) {
+                if (c.kind(target) == NodeKind::Func && c.func_name(target) == depName &&
+                    c.child_count(target) == 1 && c.child(target, 0) == indepSym) {
                     keel::i32 ord = 1;
-                    if (c.childCount(inner) == 3 && c.kind(c.child(inner, 2)) == NodeKind::Number) {
-                        keel::i64 kv = 1;
-                        if (c.numberValue(c.child(inner, 2)).fitsInt64(kv))
-                            ord = keel::as<keel::i32>(kv);
+                    if (c.child_count(inner) == 3 && c.kind(c.child(inner, 2)) == NodeKind::Number) {
+                        if (auto kvRes = c.number_value(c.child(inner, 2)).to_i64(); kvRes.is_ok())
+                            ord = keel::as<keel::i32>(*kvRes);
                     }
                     icOut.order = ord;
                     icOut.x0 = x0;
@@ -4095,17 +4094,16 @@ bool tryMatchSymIc(const Ctx &c, Expr eq, keel::StringRef depName, Expr indepSym
             }
         }
         // diff(y(x0), x0 [, k]) == val (fallback form)
-        if (c.kind(side) == NodeKind::Func && c.funcName(side) == "diff" &&
-            (c.childCount(side) == 2 || c.childCount(side) == 3)) {
+        if (c.kind(side) == NodeKind::Func && c.func_name(side) == "diff" &&
+            (c.child_count(side) == 2 || c.child_count(side) == 3)) {
             const Expr target = c.child(side, 0);
             const Expr x0 = c.child(side, 1);
-            if (c.kind(target) == NodeKind::Func && c.funcName(target) == depName &&
-                c.childCount(target) == 1 && x0 != indepSym) {
+            if (c.kind(target) == NodeKind::Func && c.func_name(target) == depName &&
+                c.child_count(target) == 1 && x0 != indepSym) {
                 keel::i32 ord = 1;
-                if (c.childCount(side) == 3 && c.kind(c.child(side, 2)) == NodeKind::Number) {
-                    keel::i64 kv = 1;
-                    if (c.numberValue(c.child(side, 2)).fitsInt64(kv))
-                        ord = keel::as<keel::i32>(kv);
+                if (c.child_count(side) == 3 && c.kind(c.child(side, 2)) == NodeKind::Number) {
+                    if (auto kvRes = c.number_value(c.child(side, 2)).to_i64(); kvRes.is_ok())
+                        ord = keel::as<keel::i32>(*kvRes);
                 }
                 icOut.order = ord;
                 icOut.x0 = x0;
@@ -4140,7 +4138,7 @@ bool trySolveSymEqDsolve(keel::Arc<Ctx> ctxPtr, keel::ArrayRef<numkit::Value> ar
     for (const Expr e : items)
         scanSymOdeDiffsAll(c, e, depNames, maxOrders, indepSym);
 
-    if (depNames.empty() || indepSym.isNull())
+    if (depNames.empty() || indepSym.is_null())
         return false;
 
     // Sort (depNames, maxOrders) alphabetically for deterministic output order.
@@ -4167,7 +4165,7 @@ bool trySolveSymEqDsolve(keel::Arc<Ctx> ctxPtr, keel::ArrayRef<numkit::Value> ar
         }
         if (!matchedIc) {
             Expr norm = e;
-            if (c.kind(norm) == NodeKind::Func && c.funcName(norm) == "__eq" && c.childCount(norm) == 2)
+            if (c.kind(norm) == NodeKind::Func && c.func_name(norm) == "__eq" && c.child_count(norm) == 2)
                 norm = c.add({c.child(norm, 0), c.neg(c.child(norm, 1))});
             for (const auto &dep : depNames)
                 norm = replaceSymOdeFuncs(c, norm, dep.as_ref(), indepSym);
@@ -4220,16 +4218,16 @@ numkit::Value symDsolve(keel::ArrayRef<numkit::Value> args,
         SymMatrix A = toSymMatrix(args[0], c, "dsolve");
         if (args.size() == 2) {
             Expr x = toSymExpr(args[1], c, "dsolve");
-            OdeSystemResult res = dsolveSystem1Linear(c, A, x);
-            if (!res.proved())
+            OdeSystemResult res = dsolve_system1_linear(c, A, x);
+            if (!res.is_proved())
                 casFail("nk:dsolve:failed", keel::format("dsolve: linear system solve failed ({})", res.reason));
             return fromSymVector(ctxPtr, res.y, /*column=*/true, mr);
         }
         if (args.size() == 3) {
             keel::Array<Expr> f = toSymVector(args[1], c, "dsolve");
             Expr x = toSymExpr(args[2], c, "dsolve");
-            OdeSystemResult res = dsolveSystem1Linear(c, A, f, x);
-            if (!res.proved())
+            OdeSystemResult res = dsolve_system1_linear(c, A, f, x);
+            if (!res.is_proved())
                 casFail("nk:dsolve:failed", keel::format("dsolve: linear system solve failed ({})", res.reason));
             return fromSymVector(ctxPtr, res.y, /*column=*/true, mr);
         }
@@ -4237,8 +4235,8 @@ numkit::Value symDsolve(keel::ArrayRef<numkit::Value> args,
             Expr x = toSymExpr(args[1], c, "dsolve");
             Expr x0 = toSymExpr(args[2], c, "dsolve");
             keel::Array<Expr> y0 = toSymVector(args[3], c, "dsolve");
-            OdeSystemResult res = dsolveSystem1LinearIVP(c, A, x, x0, y0);
-            if (!res.proved())
+            OdeSystemResult res = dsolve_system1_linear_ivp(c, A, x, x0, y0);
+            if (!res.is_proved())
                 casFail("nk:dsolve:failed", keel::format("dsolve: linear system IVP failed ({})", res.reason));
             return fromSymVector(ctxPtr, res.y, /*column=*/true, mr);
         }
@@ -4247,8 +4245,8 @@ numkit::Value symDsolve(keel::ArrayRef<numkit::Value> args,
             Expr x = toSymExpr(args[2], c, "dsolve");
             Expr x0 = toSymExpr(args[3], c, "dsolve");
             keel::Array<Expr> y0 = toSymVector(args[4], c, "dsolve");
-            OdeSystemResult res = dsolveSystem1LinearIVP(c, A, f, x, x0, y0);
-            if (!res.proved())
+            OdeSystemResult res = dsolve_system1_linear_ivp(c, A, f, x, x0, y0);
+            if (!res.is_proved())
                 casFail("nk:dsolve:failed", keel::format("dsolve: linear system IVP failed ({})", res.reason));
             return fromSymVector(ctxPtr, res.y, /*column=*/true, mr);
         }
@@ -4263,11 +4261,11 @@ numkit::Value symDsolve(keel::ArrayRef<numkit::Value> args,
         if (args.size() >= 5) {
             Expr x0 = toSymExpr(args[3], c, "dsolve");
             keel::Array<Expr> initVals = toSymVector(args[4], c, "dsolve");
-            res = dsolveNLinearIVP(c, cf, f, x, x0, initVals);
+            res = dsolve_n_linear_ivp(c, cf, f, x, x0, initVals);
         } else {
-            res = dsolveNLinear(c, cf, f, x);
+            res = dsolve_n_linear(c, cf, f, x);
         }
-        if (!res.proved())
+        if (!res.is_proved())
             casFail("nk:dsolve:failed", keel::format("dsolve: N-th order ODE solve failed ({})", res.reason));
         return fromSymExpr(ctxPtr, res.y, mr);
     }
@@ -4278,7 +4276,7 @@ numkit::Value symDsolve(keel::ArrayRef<numkit::Value> args,
         Expr x = (args.size() >= 2) ? toSymExpr(args[1], c, "dsolve") : c.symbol("x");
         Expr y = (args.size() >= 3) ? toSymExpr(args[2], c, "dsolve") : c.symbol("y");
         OdeResult res = dsolve1(c, rhs, x, y);
-        if (!res.proved())
+        if (!res.is_proved())
             casFail("nk:dsolve:failed", keel::format("dsolve: could not solve 1st-order ODE ({})", res.reason));
         return fromSymExpr(ctxPtr, res.y, mr);
     }
@@ -4288,12 +4286,12 @@ numkit::Value symDsolve(keel::ArrayRef<numkit::Value> args,
         Expr a3 = toSymExpr(args[3], c, "dsolve");
         Expr a4 = toSymExpr(args[4], c, "dsolve");
         Expr a2 = toSymExpr(args[2], c, "dsolve");
-        if (c.kind(a2) == NodeKind::Symbol && c.symbolName(a2).as_ref() == "y"
-            && !(c.kind(a4) == NodeKind::Symbol && c.symbolName(a4).as_ref() == "x")) {
+        if (c.kind(a2) == NodeKind::Symbol && c.symbol_name(a2) == "y"
+            && !(c.kind(a4) == NodeKind::Symbol && c.symbol_name(a4) == "x")) {
             Expr rhs = toSymExpr(args[0], c, "dsolve");
             Expr x = toSymExpr(args[1], c, "dsolve");
-            OdeResult res = dsolve1IVP(c, rhs, x, a2, a3, a4);
-            if (res.proved())
+            OdeResult res = dsolve1_ivp(c, rhs, x, a2, a3, a4);
+            if (res.is_proved())
                 return fromSymExpr(ctxPtr, res.y, mr);
         }
         // 2nd-order ODE: a*y'' + b*y' + d*y = f(x)
@@ -4302,12 +4300,12 @@ numkit::Value symDsolve(keel::ArrayRef<numkit::Value> args,
         Expr d = a2;
         Expr f = a3;
         Expr x = a4;
-        OdeResult res = dsolve2Linear(c, a, b, d, f, x);
-        if (!res.proved())
-            res = dsolve2EulerCauchy(c, a, b, d, f, x);
-        if (!res.proved())
-            res = dsolve2Special(c, a, b, d, f, x);
-        if (!res.proved())
+        OdeResult res = dsolve2_linear(c, a, b, d, f, x);
+        if (!res.is_proved())
+            res = dsolve2_euler_cauchy(c, a, b, d, f, x);
+        if (!res.is_proved())
+            res = dsolve2_special(c, a, b, d, f, x);
+        if (!res.is_proved())
             casFail("nk:dsolve:failed", keel::format("dsolve: could not solve 2nd-order ODE ({})", res.reason));
         return fromSymExpr(ctxPtr, res.y, mr);
     }
@@ -4317,8 +4315,8 @@ numkit::Value symDsolve(keel::ArrayRef<numkit::Value> args,
         Expr x = toSymExpr(args[1], c, "dsolve");
         Expr y = toSymExpr(args[2], c, "dsolve");
         Expr dy = toSymExpr(args[3], c, "dsolve");
-        OdeResult res = dsolve2Nonlinear(c, rhs, x, y, dy);
-        if (!res.proved())
+        OdeResult res = dsolve2_nonlinear(c, rhs, x, y, dy);
+        if (!res.is_proved())
             casFail("nk:dsolve:failed", keel::format("dsolve: could not solve 2nd-order nonlinear ODE ({})", res.reason));
         return fromSymExpr(ctxPtr, res.y, mr);
     }
@@ -4331,8 +4329,8 @@ numkit::Value symDsolve(keel::ArrayRef<numkit::Value> args,
         Expr x0 = toSymExpr(args[4], c, "dsolve");
         Expr y0 = toSymExpr(args[5], c, "dsolve");
         Expr dy0 = toSymExpr(args[6], c, "dsolve");
-        OdeResult res = dsolve2NonlinearIVP(c, rhs, x, y, dy, x0, y0, dy0);
-        if (!res.proved())
+        OdeResult res = dsolve2_nonlinear_ivp(c, rhs, x, y, dy, x0, y0, dy0);
+        if (!res.is_proved())
             casFail("nk:dsolve:failed", keel::format("dsolve: 2nd-order nonlinear IVP failed ({})", res.reason));
         return fromSymExpr(ctxPtr, res.y, mr);
     }
@@ -4346,12 +4344,12 @@ numkit::Value symDsolve(keel::ArrayRef<numkit::Value> args,
         Expr x0 = toSymExpr(args[5], c, "dsolve");
         Expr y0 = toSymExpr(args[6], c, "dsolve");
         Expr dy0 = toSymExpr(args[7], c, "dsolve");
-        OdeResult res = dsolve2LinearIVP(c, a, b, d, f, x, x0, y0, dy0);
-        if (!res.proved())
-            res = dsolve2EulerCauchyIVP(c, a, b, d, f, x, x0, y0, dy0);
-        if (!res.proved())
-            res = dsolve2SpecialIVP(c, a, b, d, f, x, x0, y0, dy0);
-        if (!res.proved())
+        OdeResult res = dsolve2_linear_ivp(c, a, b, d, f, x, x0, y0, dy0);
+        if (!res.is_proved())
+            res = dsolve2_euler_cauchy_ivp(c, a, b, d, f, x, x0, y0, dy0);
+        if (!res.is_proved())
+            res = dsolve2_special_ivp(c, a, b, d, f, x, x0, y0, dy0);
+        if (!res.is_proved())
             casFail("nk:dsolve:failed", keel::format("dsolve: 2nd-order IVP failed ({})", res.reason));
         return fromSymExpr(ctxPtr, res.y, mr);
     }
@@ -4375,8 +4373,8 @@ numkit::Value symPdsolve(keel::ArrayRef<numkit::Value> args,
             Expr phi = (args.size() >= 5) ? toSymExpr(args[4], c, "pdsolve") : Expr{};
             Expr psi = (args.size() >= 6) ? toSymExpr(args[5], c, "pdsolve") : Expr{};
             Expr forcing = (args.size() >= 7) ? toSymExpr(args[6], c, "pdsolve") : Expr{};
-            PdeResult res = pdsolveWaveDalembert(c, cWave, x, t, phi, psi, forcing);
-            if (!res.proved())
+            PdeResult res = pdsolve_wave_dalembert(c, cWave, x, t, phi, psi, forcing);
+            if (!res.is_proved())
                 casFail("nk:pdsolve:failed", keel::format("pdsolve: wave PDE solve failed ({})", res.reason));
             return fromSymExpr(ctxPtr, res.u, mr);
         }
@@ -4395,8 +4393,8 @@ numkit::Value symPdsolve(keel::ArrayRef<numkit::Value> args,
                     bc = PdeBoundaryKind::Neumann;
             }
             keel::i32 maxModes = (args.size() >= 8) ? keel::as<keel::i32>(args[7].toScalar()) : 5;
-            PdeResult res = pdsolveHeat1D(c, alpha, L, initU, x, t, bc, maxModes);
-            if (!res.proved())
+            PdeResult res = pdsolve_heat_1d(c, alpha, L, initU, x, t, bc, maxModes);
+            if (!res.is_proved())
                 casFail("nk:pdsolve:failed", keel::format("pdsolve: heat PDE solve failed ({})", res.reason));
             return fromSymExpr(ctxPtr, res.u, mr);
         }
@@ -4409,8 +4407,8 @@ numkit::Value symPdsolve(keel::ArrayRef<numkit::Value> args,
         Expr x = toSymExpr(args[3], c, "pdsolve");
         Expr y = toSymExpr(args[4], c, "pdsolve");
         Expr u = toSymExpr(args[5], c, "pdsolve");
-        PdeResult res = pdsolve1Quasilinear(c, a, b, rhs, x, y, u);
-        if (!res.proved())
+        PdeResult res = pdsolve1_quasilinear(c, a, b, rhs, x, y, u);
+        if (!res.is_proved())
             casFail("nk:pdsolve:failed", keel::format("pdsolve: 1st-order PDE solve failed ({})", res.reason));
         return fromSymExpr(ctxPtr, res.u, mr);
     }
@@ -4421,10 +4419,10 @@ namespace {
 
 bool containsAbstractFuncRec(const Ctx &c, Expr e)
 {
-    if (e.isNull())
+    if (e.is_null())
         return false;
     if (c.kind(e) == NodeKind::Func) {
-        const keel::String &fn = c.funcName(e);
+        const keel::StringRef fn = c.func_name(e);
         if (fn == "diff" || fn == "laplace" || fn == "ilaplace")
             return true;
         const bool isBuiltin =
@@ -4437,7 +4435,7 @@ bool containsAbstractFuncRec(const Ctx &c, Expr e)
         if (!isBuiltin)
             return true;
     }
-    for (keel::usize i = 0; i < c.childCount(e); ++i) {
+    for (keel::usize i = 0; i < c.child_count(e); ++i) {
         if (containsAbstractFuncRec(c, c.child(e, i)))
             return true;
     }
@@ -4448,7 +4446,7 @@ bool exprHasSymbolRec(const Ctx &c, Expr e, Expr sym)
 {
     if (e == sym)
         return true;
-    for (keel::usize i = 0; i < c.childCount(e); ++i) {
+    for (keel::usize i = 0; i < c.child_count(e); ++i) {
         if (exprHasSymbolRec(c, c.child(e, i), sym))
             return true;
     }
@@ -4458,24 +4456,24 @@ bool exprHasSymbolRec(const Ctx &c, Expr e, Expr sym)
 Expr laplaceWithAbstractFallback(Ctx &c, Expr f, Expr t, Expr s)
 {
     LaplaceResult res = laplace(c, f, t, s);
-    if (res.proved())
-        return res.F;
-    if (c.kind(f) == NodeKind::Func && c.funcName(f) == "__eq" && c.childCount(f) == 2) {
+    if (res.is_proved())
+        return res.expr;
+    if (c.kind(f) == NodeKind::Func && c.func_name(f) == "__eq" && c.child_count(f) == 2) {
         return c.func("__eq",
                       laplaceWithAbstractFallback(c, c.child(f, 0), t, s),
                       laplaceWithAbstractFallback(c, c.child(f, 1), t, s));
     }
     if (c.kind(f) == NodeKind::Add) {
         keel::Array<Expr> parts;
-        parts.reserve(c.childCount(f));
-        for (keel::usize i = 0; i < c.childCount(f); ++i)
+        parts.reserve(c.child_count(f));
+        for (keel::usize i = 0; i < c.child_count(f); ++i)
             parts.push_back(laplaceWithAbstractFallback(c, c.child(f, i), t, s));
         return c.add(parts);
     }
     if (c.kind(f) == NodeKind::Mul) {
         keel::Array<Expr> freeFactors;
         keel::Array<Expr> depFactors;
-        for (keel::usize i = 0; i < c.childCount(f); ++i) {
+        for (keel::usize i = 0; i < c.child_count(f); ++i) {
             const Expr ch = c.child(f, i);
             if (!exprHasSymbolRec(c, ch, t))
                 freeFactors.push_back(ch);
@@ -4504,8 +4502,8 @@ numkit::Value symLaplace(keel::ArrayRef<numkit::Value> args,
     Expr t = (args.size() >= 2) ? toSymExpr(args[1], c, "laplace") : defaultSymVar(c, args[0], "t");
     Expr s = (args.size() >= 3) ? toSymExpr(args[2], c, "laplace") : c.symbol("s");
     LaplaceResult res = laplace(c, f, t, s);
-    if (res.proved())
-        return fromSymExpr(ctxPtr, res.F, mr);
+    if (res.is_proved())
+        return fromSymExpr(ctxPtr, res.expr, mr);
     if (containsAbstractFuncRec(c, f))
         return fromSymExpr(ctxPtr, laplaceWithAbstractFallback(c, f, t, s), mr);
     casFail("nk:laplace:unevaluated", keel::format("laplace: could not compute Laplace transform ({})", res.reason));
@@ -4522,8 +4520,8 @@ numkit::Value symIlaplace(keel::ArrayRef<numkit::Value> args,
     Expr s = (args.size() >= 2) ? toSymExpr(args[1], c, "ilaplace") : defaultSymVar(c, args[0], "s");
     Expr t = (args.size() >= 3) ? toSymExpr(args[2], c, "ilaplace") : c.symbol("t");
     LaplaceResult res = ilaplace(c, F, s, t);
-    if (res.proved())
-        return fromSymExpr(ctxPtr, res.F, mr);
+    if (res.is_proved())
+        return fromSymExpr(ctxPtr, res.expr, mr);
     if (containsAbstractFuncRec(c, F))
         return fromSymExpr(ctxPtr, c.func("ilaplace", {F, s, t}), mr);
     casFail("nk:ilaplace:unevaluated", keel::format("ilaplace: could not compute inverse Laplace transform ({})", res.reason));
@@ -4540,14 +4538,14 @@ numkit::Value symFourier(keel::ArrayRef<numkit::Value> args,
     Expr t = (args.size() >= 2) ? toSymExpr(args[1], c, "fourier") : defaultSymVar(c, args[0], "t");
     Expr w = (args.size() >= 3) ? toSymExpr(args[2], c, "fourier") : c.symbol("w");
     FourierResult res = fourier(c, f, t, w);
-    if (res.proved())
-        return fromSymExpr(ctxPtr, res.F, mr);
+    if (res.is_proved())
+        return fromSymExpr(ctxPtr, res.expr, mr);
 
     // Distributional pair: F{c * |t|}(w) = -2*c / w^2
     {
         keel::Array<Expr> factors;
         if (c.kind(f) == NodeKind::Mul) {
-            for (keel::usize i = 0; i < c.childCount(f); ++i)
+            for (keel::usize i = 0; i < c.child_count(f); ++i)
                 factors.push_back(c.child(f, i));
         } else {
             factors.push_back(f);
@@ -4558,10 +4556,10 @@ numkit::Value symFourier(keel::ArrayRef<numkit::Value> args,
         for (const Expr fac : factors) {
             if (!exprMentionsSymbol(c, fac, t)) {
                 constFactors.push_back(fac);
-            } else if (c.kind(fac) == NodeKind::Func && c.funcName(fac) == "abs" &&
-                       c.childCount(fac) == 1) {
+            } else if (c.kind(fac) == NodeKind::Func && c.func_name(fac) == "abs" &&
+                       c.child_count(fac) == 1) {
                 const Expr arg = c.child(fac, 0);
-                if (arg == t || c.isZero(c.simplify(c.add({arg, t})))) {
+                if (arg == t || c.is_zero(c.simplify(c.add({arg, t})))) {
                     ++absHits;
                 } else {
                     matched = false;
@@ -4596,13 +4594,13 @@ numkit::Value symIfourier(keel::ArrayRef<numkit::Value> args,
     Expr w = (args.size() >= 2) ? toSymExpr(args[1], c, "ifourier") : defaultSymVar(c, args[0], "w");
     Expr t = (args.size() >= 3)
                  ? toSymExpr(args[2], c, "ifourier")
-                 : ((c.kind(w) == NodeKind::Symbol && c.symbolName(w) == "x") ? c.symbol("t") : c.symbol("x"));
+                 : ((c.kind(w) == NodeKind::Symbol && c.symbol_name(w) == "x") ? c.symbol("t") : c.symbol("x"));
     FourierResult res = ifourier(c, F, w, t);
-    if (res.proved())
-        return fromSymExpr(ctxPtr, res.F, mr);
+    if (res.is_proved())
+        return fromSymExpr(ctxPtr, res.expr, mr);
 
     // Distributional pair: F^{-1}{c / w^2}(t) = -(c / 2) * |t|
-    if (!c.isZero(F)) {
+    if (!c.is_zero(F)) {
         Expr scaled = c.simplify(c.mul({F, c.pow(w, c.number(keel::i64{2}))}));
         if (!exprMentionsSymbol(c, scaled, w)) {
             Expr out = c.simplify(c.mul({c.number(Rational(keel::i64{-1}, BigInt(2))),
@@ -4625,9 +4623,9 @@ numkit::Value symZtrans(keel::ArrayRef<numkit::Value> args,
     Expr n = (args.size() >= 2) ? toSymExpr(args[1], c, "ztrans") : defaultSymVar(c, args[0], "n");
     Expr z = (args.size() >= 3) ? toSymExpr(args[2], c, "ztrans") : c.symbol("z");
     ZTransResult res = ztrans(c, f, n, z);
-    if (!res.proved())
+    if (!res.is_proved())
         casFail("nk:ztrans:unevaluated", keel::format("ztrans: could not compute Z-transform ({})", res.reason));
-    return fromSymExpr(ctxPtr, res.F, mr);
+    return fromSymExpr(ctxPtr, res.expr, mr);
 }
 
 numkit::Value symIztrans(keel::ArrayRef<numkit::Value> args,
@@ -4641,9 +4639,9 @@ numkit::Value symIztrans(keel::ArrayRef<numkit::Value> args,
     Expr z = (args.size() >= 2) ? toSymExpr(args[1], c, "iztrans") : defaultSymVar(c, args[0], "z");
     Expr n = (args.size() >= 3) ? toSymExpr(args[2], c, "iztrans") : c.symbol("n");
     ZTransResult res = iztrans(c, F, z, n);
-    if (!res.proved())
+    if (!res.is_proved())
         casFail("nk:iztrans:unevaluated", keel::format("iztrans: could not compute inverse Z-transform ({})", res.reason));
-    return fromSymExpr(ctxPtr, res.F, mr);
+    return fromSymExpr(ctxPtr, res.expr, mr);
 }
 
 numkit::Value symRsolve(keel::ArrayRef<numkit::Value> args,
@@ -4659,11 +4657,11 @@ numkit::Value symRsolve(keel::ArrayRef<numkit::Value> args,
     RsolveResult res;
     if (args.size() >= 4) {
         keel::Array<Expr> initVals = toSymVector(args[3], c, "rsolve");
-        res = rsolveIVP(c, cf, rhs, n, initVals);
+        res = rsolve_ivp(c, cf, rhs, n, initVals);
     } else {
         res = rsolve(c, cf, rhs, n);
     }
-    if (!res.proved())
+    if (!res.is_proved())
         casFail("nk:rsolve:failed", keel::format("rsolve: could not solve recurrence ({})", res.reason));
     return fromSymExpr(ctxPtr, res.y, mr);
 }
@@ -4676,7 +4674,10 @@ numkit::Value symDet(const numkit::Value &A,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     SymMatrix M = toSymMatrix(A, c, "det");
-    return fromSymExpr(ctxPtr, det(c, M), mr);
+    auto d = det(c, M);
+    if (!d.is_ok())
+        casFail("nk:det:notSquare", "det: matrix must be square");
+    return fromSymExpr(ctxPtr, *d, mr);
 }
 
 numkit::Value symInv(const numkit::Value &A,
@@ -4687,11 +4688,13 @@ numkit::Value symInv(const numkit::Value &A,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     SymMatrix M = toSymMatrix(A, c, "inv");
-    SymMatrix Minv = inv(c, M);
-    if (Minv.empty() && !M.empty()) {
+    if (M.empty())
+        return fromSymMatrix(ctxPtr, M, mr);
+    auto Minv = inv(c, M);
+    if (!Minv.is_ok() || Minv->empty()) {
         casFail("nk:inv:singular", "inv: symbolic matrix is singular");
     }
-    return fromSymMatrix(ctxPtr, Minv, mr);
+    return fromSymMatrix(ctxPtr, *Minv, mr);
 }
 
 numkit::Value symTrace(const numkit::Value &A,
@@ -4702,7 +4705,10 @@ numkit::Value symTrace(const numkit::Value &A,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     SymMatrix M = toSymMatrix(A, c, "trace");
-    return fromSymExpr(ctxPtr, M.trace(c), mr);
+    auto tr = M.trace(c);
+    if (!tr.is_ok())
+        casFail("nk:trace:notSquare", "trace: matrix must be square");
+    return fromSymExpr(ctxPtr, *tr, mr);
 }
 
 numkit::Value symAdjugate(const numkit::Value &A,
@@ -4713,7 +4719,12 @@ numkit::Value symAdjugate(const numkit::Value &A,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     SymMatrix M = toSymMatrix(A, c, "adjugate");
-    return fromSymMatrix(ctxPtr, adjugate(c, M), mr);
+    if (M.empty())
+        return fromSymMatrix(ctxPtr, M, mr);
+    auto adj = adjugate(c, M);
+    if (!adj.is_ok())
+        casFail("nk:adjugate:notSquare", "adjugate: matrix must be square");
+    return fromSymMatrix(ctxPtr, *adj, mr);
 }
 
 numkit::Value symCharpoly(keel::ArrayRef<numkit::Value> args,
@@ -4726,11 +4737,16 @@ numkit::Value symCharpoly(keel::ArrayRef<numkit::Value> args,
     SymMatrix M = toSymMatrix(args[0], c, "charpoly");
     if (args.size() >= 2) {
         Expr lam = toSymExpr(args[1], c, "charpoly");
-        return fromSymExpr(ctxPtr, charpoly(c, M, lam), mr);
+        auto cp = charpoly(c, M, lam);
+        if (!cp.is_ok())
+            casFail("nk:charpoly:notSquare", "charpoly: matrix must be square");
+        return fromSymExpr(ctxPtr, *cp, mr);
     }
     Expr lam = c.symbol("__lambda_cp");
-    Expr cp = charpoly(c, M, lam);
-    PolyCoeffsResult res = coeffs(c, cp, lam);
+    auto cp = charpoly(c, M, lam);
+    if (!cp.is_ok())
+        casFail("nk:charpoly:notSquare", "charpoly: matrix must be square");
+    PolyCoeffsResult res = coeffs(c, *cp, lam);
     keel::Array<Expr> desc;
     desc.reserve(res.dense.size());
     for (keel::usize i = res.dense.size(); i-- > 0;)
@@ -4758,10 +4774,12 @@ void symRref(const numkit::Value &A, keel::usize nargout,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     SymMatrix M = toSymMatrix(A, c, "rref");
-    keel::Array<keel::usize> pivots;
-    SymMatrix R = rref(c, M, &pivots);
-    outs[0] = fromSymMatrix(ctxPtr, R, mr);
+    auto rrefRes = rref(c, M);
+    if (!rrefRes.is_ok())
+        casFail("nk:rref:failed", "rref: symbolic row reduction failed");
+    outs[0] = fromSymMatrix(ctxPtr, rrefRes->matrix, mr);
     if (nargout >= 2 && outs.size() >= 2) {
+        const auto &pivots = rrefRes->pivot_cols;
         Value jb = Value::matrix(1, pivots.size(), ValueType::DOUBLE, mr);
         keel::f64 *jp = jb.doubleDataMut();
         for (keel::usize i = 0; i < pivots.size(); ++i)
@@ -4803,11 +4821,14 @@ numkit::Value symLinsolve(const numkit::Value &A, const numkit::Value &B,
     if (MA.rows() != MB.rows()) {
         casFail("nk:linsolve:dimMismatch", "linsolve: A and B must have the same number of rows");
     }
-    SymMatrix X = linsolve(c, MA, MB);
-    if (X.empty() && !MA.empty()) {
+    if (MA.empty() && MB.empty()) {
+        return fromSymMatrix(ctxPtr, SymMatrix(MA.cols(), MB.cols()), mr);
+    }
+    auto X = linsolve(c, MA, MB);
+    if (!X.is_ok() || (X->empty() && !MA.empty())) {
         casFail("nk:linsolve:singular", "linsolve: symbolic linear system is singular or inconsistent");
     }
-    return fromSymMatrix(ctxPtr, X, mr);
+    return fromSymMatrix(ctxPtr, *X, mr);
 }
 
 void symLu(const numkit::Value &A, keel::usize nargout,
@@ -4819,18 +4840,21 @@ void symLu(const numkit::Value &A, keel::usize nargout,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     SymMatrix M = toSymMatrix(A, c, "lu");
-    LUDecomposition res = lu(c, M);
-    if (!res.proved()) {
+    LuDecomposition res = lu(c, M);
+    if (!res.is_proved()) {
         casFail("nk:lu:failed", keel::format("lu: symbolic LU decomposition failed ({})", res.reason));
     }
     if (nargout <= 2) {
-        outs[0] = fromSymMatrix(ctxPtr, res.P.transpose().mul(c, res.L), mr);
+        auto pl = res.p.transpose().mul(c, res.l);
+        if (!pl.is_ok())
+            casFail("nk:lu:failed", "lu: matrix multiplication failed");
+        outs[0] = fromSymMatrix(ctxPtr, *pl, mr);
         if (nargout >= 2 && outs.size() >= 2)
-            outs[1] = fromSymMatrix(ctxPtr, res.U, mr);
+            outs[1] = fromSymMatrix(ctxPtr, res.u, mr);
     } else {
-        outs[0] = fromSymMatrix(ctxPtr, res.L, mr);
-        outs[1] = fromSymMatrix(ctxPtr, res.U, mr);
-        outs[2] = fromSymMatrix(ctxPtr, res.P, mr);
+        outs[0] = fromSymMatrix(ctxPtr, res.l, mr);
+        outs[1] = fromSymMatrix(ctxPtr, res.u, mr);
+        outs[2] = fromSymMatrix(ctxPtr, res.p, mr);
     }
 }
 
@@ -4843,13 +4867,13 @@ void symQr(const numkit::Value &A, keel::usize nargout,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     SymMatrix M = toSymMatrix(A, c, "qr");
-    QRDecomposition res = qr(c, M);
-    if (!res.proved()) {
+    QrDecomposition res = qr(c, M);
+    if (!res.is_proved()) {
         casFail("nk:qr:failed", keel::format("qr: symbolic QR decomposition failed ({})", res.reason));
     }
-    outs[0] = fromSymMatrix(ctxPtr, res.Q, mr);
+    outs[0] = fromSymMatrix(ctxPtr, res.q, mr);
     if (nargout >= 2 && outs.size() >= 2)
-        outs[1] = fromSymMatrix(ctxPtr, res.R, mr);
+        outs[1] = fromSymMatrix(ctxPtr, res.r, mr);
 }
 
 void symEig(const numkit::Value &A, keel::usize nargout,
@@ -4900,17 +4924,17 @@ void symJordan(const numkit::Value &A, keel::usize nargout,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     SymMatrix M = toSymMatrix(A, c, "jordan");
-    JordanDecomposition res = jordanForm(c, M);
-    if (!res.proved()) {
+    JordanDecomposition res = jordan_form(c, M);
+    if (!res.is_proved()) {
         casFail("nk:jordan:failed", keel::format("jordan: Jordan canonical form failed ({})", res.reason));
     }
     if (nargout <= 1) {
-        outs[0] = fromSymMatrix(ctxPtr, res.J, mr);
+        outs[0] = fromSymMatrix(ctxPtr, res.j, mr);
     } else {
-        outs[0] = fromSymMatrix(ctxPtr, res.P, mr);
-        outs[1] = fromSymMatrix(ctxPtr, res.J, mr);
+        outs[0] = fromSymMatrix(ctxPtr, res.p, mr);
+        outs[1] = fromSymMatrix(ctxPtr, res.j, mr);
         if (nargout >= 3 && outs.size() >= 3)
-            outs[2] = fromSymMatrix(ctxPtr, res.PInv, mr);
+            outs[2] = fromSymMatrix(ctxPtr, res.p_inv, mr);
     }
 }
 
@@ -4922,18 +4946,20 @@ numkit::Value symExpm(keel::ArrayRef<numkit::Value> args,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     SymMatrix M = toSymMatrix(args[0], c, "expm");
+    if (M.empty())
+        return fromSymMatrix(ctxPtr, M, mr);
     if (args.size() >= 2) {
         Expr t = toSymExpr(args[1], c, "expm");
-        SymMatrix Phi = matrixExp(c, M, t);
-        if (Phi.empty() && !M.empty())
+        auto Phi = matrix_exp(c, M, t);
+        if (!Phi.is_ok() || Phi->empty())
             casFail("nk:expm:failed", "expm: symbolic matrix exponential failed");
-        return fromSymMatrix(ctxPtr, Phi, mr);
+        return fromSymMatrix(ctxPtr, *Phi, mr);
     }
     Expr t = c.symbol("__t_expm");
-    SymMatrix Phi = matrixExp(c, M, t);
-    if (Phi.empty() && !M.empty())
+    auto Phi = matrix_exp(c, M, t);
+    if (!Phi.is_ok() || Phi->empty())
         casFail("nk:expm:failed", "expm: symbolic matrix exponential failed");
-    return fromSymMatrix(ctxPtr, Phi.subs(c, t, c.one()), mr);
+    return fromSymMatrix(ctxPtr, Phi->subs(c, t, c.one()), mr);
 }
 
 numkit::Value symJacobian(keel::ArrayRef<numkit::Value> args,
@@ -5076,8 +5102,8 @@ numkit::Value symPotential(const numkit::Value &F, const numkit::Value &vars,
     Ctx &c = *ctxPtr;
     keel::Array<Expr> fVec = toSymVector(F, c, "potential");
     keel::Array<Expr> vVec = toSymVector(vars, c, "potential");
-    PotentialResult res = scalarPotential(c, fVec, vVec);
-    if (!res.proved()) {
+    PotentialResult res = scalar_potential(c, fVec, vVec);
+    if (!res.is_proved()) {
         casFail("nk:potential:notConservative",
                 keel::format("potential: vector field is not conservative ({})", res.reason));
     }
@@ -5097,7 +5123,7 @@ numkit::Value symEulerLagrange(keel::ArrayRef<numkit::Value> args,
     keel::Array<Expr> dq = toSymVector(args[3], c, "eulerlagrange");
     keel::Array<Expr> ddq = (args.size() >= 5) ? toSymVector(args[4], c, "eulerlagrange")
                                                : keel::Array<Expr>{};
-    EulerLagrangeResult res = eulerLagrange(c, L, t, q, dq, ddq);
+    EulerLagrangeResult res = euler_lagrange(c, L, t, q, dq, ddq);
     return fromSymVector(ctxPtr, res.equations, /*column=*/true, mr);
 }
 
@@ -5111,12 +5137,12 @@ numkit::Value symHamiltonian(keel::ArrayRef<numkit::Value> args,
     Expr H = toSymExpr(args[0], c, "hamiltonian");
     keel::Array<Expr> q = toSymVector(args[1], c, "hamiltonian");
     keel::Array<Expr> p = toSymVector(args[2], c, "hamiltonian");
-    HamiltonEquationsResult res = hamiltonEquations(c, H, q, p);
-    if (!res.certified) {
+    HamiltonEquationsResult res = hamilton_equations(c, H, q, p);
+    if (!res.is_proved()) {
         casFail("nk:hamiltonian:failed", keel::format("hamiltonian: {}", res.reason));
     }
     Value s = Value::structure(mr);
-    s.field("H") = fromSymExpr(ctxPtr, res.H, mr);
+    s.field("H") = fromSymExpr(ctxPtr, res.hamiltonian, mr);
     s.field("dqdt") = fromSymVector(ctxPtr, res.dqdt, /*column=*/true, mr);
     s.field("dpdt") = fromSymVector(ctxPtr, res.dpdt, /*column=*/true, mr);
     return s;
@@ -5133,12 +5159,12 @@ numkit::Value symLegendreTransform(keel::ArrayRef<numkit::Value> args,
     keel::Array<Expr> q = toSymVector(args[1], c, "legendretransform");
     keel::Array<Expr> dq = toSymVector(args[2], c, "legendretransform");
     keel::Array<Expr> p = toSymVector(args[3], c, "legendretransform");
-    HamiltonEquationsResult res = legendreTransform(c, L, q, dq, p);
-    if (!res.certified) {
+    HamiltonEquationsResult res = legendre_transform(c, L, q, dq, p);
+    if (!res.is_proved()) {
         casFail("nk:legendretransform:failed", keel::format("legendretransform: {}", res.reason));
     }
     Value s = Value::structure(mr);
-    s.field("H") = fromSymExpr(ctxPtr, res.H, mr);
+    s.field("H") = fromSymExpr(ctxPtr, res.hamiltonian, mr);
     s.field("dqdt") = fromSymVector(ctxPtr, res.dqdt, /*column=*/true, mr);
     s.field("dpdt") = fromSymVector(ctxPtr, res.dpdt, /*column=*/true, mr);
     return s;
@@ -5155,8 +5181,8 @@ numkit::Value symPoissonBracket(keel::ArrayRef<numkit::Value> args,
     Expr g = toSymExpr(args[1], c, "poissonbracket");
     keel::Array<Expr> q = toSymVector(args[2], c, "poissonbracket");
     keel::Array<Expr> p = toSymVector(args[3], c, "poissonbracket");
-    Expr out = poissonBracket(c, f, g, q, p);
-    if (out.isNull()) {
+    Expr out = poisson_bracket(c, f, g, q, p);
+    if (out.is_null()) {
         casFail("nk:poissonbracket:failed", "poissonbracket: q and p must have the same length");
     }
     return fromSymExpr(ctxPtr, out, mr);
@@ -5173,8 +5199,8 @@ numkit::Value symLagrangeExtrema(keel::ArrayRef<numkit::Value> args,
     keel::Array<Expr> vars = toSymVector(args[1], c, "lagrangeextrema");
     keel::Array<Expr> constraints = (args.size() >= 3) ? toSymVector(args[2], c, "lagrangeextrema")
                                                        : keel::Array<Expr>{};
-    LagrangeExtremaResult res = lagrangeExtrema(c, f, vars, constraints);
-    if (!res.proved()) {
+    LagrangeExtremaResult res = lagrange_extrema(c, f, vars, constraints);
+    if (!res.is_proved()) {
         casFail("nk:lagrangeextrema:failed", keel::format("lagrangeextrema: {}", res.reason));
     }
     keel::Array<Expr> vals;
@@ -5194,14 +5220,14 @@ numkit::Value symFrenetSerret(keel::ArrayRef<numkit::Value> args,
     keel::Array<Expr> curve = toSymVector(args[0], c, "frenetserret");
     Expr t = (args.size() >= 2) ? toSymExpr(args[1], c, "frenetserret")
                                 : defaultSymVar(c, args[0], "t");
-    FrenetSerretResult res = frenetSerret(c, curve, t);
-    if (!res.certified) {
+    FrenetSerretResult res = frenet_serret(c, curve, t);
+    if (!res.is_proved()) {
         casFail("nk:frenetserret:failed", keel::format("frenetserret: {}", res.reason));
     }
     Value s = Value::structure(mr);
-    s.field("T") = fromSymVector(ctxPtr, res.T, /*column=*/true, mr);
-    s.field("N") = fromSymVector(ctxPtr, res.N, /*column=*/true, mr);
-    s.field("B") = fromSymVector(ctxPtr, res.B, /*column=*/true, mr);
+    s.field("T") = fromSymVector(ctxPtr, res.tangent, /*column=*/true, mr);
+    s.field("N") = fromSymVector(ctxPtr, res.normal, /*column=*/true, mr);
+    s.field("B") = fromSymVector(ctxPtr, res.binormal, /*column=*/true, mr);
     s.field("speed") = fromSymExpr(ctxPtr, res.speed, mr);
     s.field("curvature") = fromSymExpr(ctxPtr, res.curvature, mr);
     s.field("torsion") = fromSymExpr(ctxPtr, res.torsion, mr);
@@ -5218,17 +5244,17 @@ numkit::Value symSurfaceCurvature(keel::ArrayRef<numkit::Value> args,
     keel::Array<Expr> surf = toSymVector(args[0], c, "surfacecurvature");
     Expr u = toSymExpr(args[1], c, "surfacecurvature");
     Expr v = toSymExpr(args[2], c, "surfacecurvature");
-    SurfaceCurvatureResult res = surfaceCurvature(c, surf, u, v);
-    if (!res.certified) {
+    SurfaceCurvatureResult res = surface_curvature(c, surf, u, v);
+    if (!res.is_proved()) {
         casFail("nk:surfacecurvature:failed", keel::format("surfacecurvature: {}", res.reason));
     }
     Value s = Value::structure(mr);
-    s.field("firstForm") = fromSymMatrix(ctxPtr, res.firstForm, mr);
-    s.field("secondForm") = fromSymMatrix(ctxPtr, res.secondForm, mr);
-    s.field("shapeOperator") = fromSymMatrix(ctxPtr, res.shapeOperator, mr);
+    s.field("firstForm") = fromSymMatrix(ctxPtr, res.first_form, mr);
+    s.field("secondForm") = fromSymMatrix(ctxPtr, res.second_form, mr);
+    s.field("shapeOperator") = fromSymMatrix(ctxPtr, res.shape_operator, mr);
     s.field("normal") = fromSymVector(ctxPtr, res.normal, /*column=*/true, mr);
-    s.field("gaussianCurvature") = fromSymExpr(ctxPtr, res.gaussianCurvature, mr);
-    s.field("meanCurvature") = fromSymExpr(ctxPtr, res.meanCurvature, mr);
+    s.field("gaussianCurvature") = fromSymExpr(ctxPtr, res.gaussian_curvature, mr);
+    s.field("meanCurvature") = fromSymExpr(ctxPtr, res.mean_curvature, mr);
     return s;
 }
 
@@ -5241,15 +5267,15 @@ numkit::Value symChristoffel(const numkit::Value &metric, const numkit::Value &c
     Ctx &c = *ctxPtr;
     SymMatrix g = toSymMatrix(metric, c, "christoffel");
     keel::Array<Expr> x = toSymVector(coords, c, "christoffel");
-    ChristoffelResult res = christoffelSymbols(c, g, x);
-    if (!res.certified) {
+    ChristoffelResult res = christoffel_symbols(c, g, x);
+    if (!res.is_proved()) {
         casFail("nk:christoffel:failed", keel::format("christoffel: {}", res.reason));
     }
     Value s = Value::structure(mr);
-    s.field("inverseMetric") = fromSymMatrix(ctxPtr, res.inverseMetric, mr);
-    Value gammaCell = Value::cell(1, res.secondKind.size(), mr);
-    for (keel::usize k = 0; k < res.secondKind.size(); ++k)
-        gammaCell.cellAt(k) = fromSymMatrix(ctxPtr, res.secondKind[k], mr);
+    s.field("inverseMetric") = fromSymMatrix(ctxPtr, res.inverse_metric, mr);
+    Value gammaCell = Value::cell(1, res.second_kind.size(), mr);
+    for (keel::usize k = 0; k < res.second_kind.size(); ++k)
+        gammaCell.cellAt(k) = fromSymMatrix(ctxPtr, res.second_kind[k], mr);
     s.field("secondKind") = keel::move(gammaCell);
     return s;
 }
@@ -5263,13 +5289,13 @@ numkit::Value symRiemann(const numkit::Value &metric, const numkit::Value &coord
     Ctx &c = *ctxPtr;
     SymMatrix g = toSymMatrix(metric, c, "riemann");
     keel::Array<Expr> x = toSymVector(coords, c, "riemann");
-    RiemannCurvatureResult res = riemannTensor(c, g, x);
-    if (!res.certified) {
+    RiemannCurvatureResult res = riemann_tensor(c, g, x);
+    if (!res.is_proved()) {
         casFail("nk:riemann:failed", keel::format("riemann: {}", res.reason));
     }
     Value s = Value::structure(mr);
     s.field("ricci") = fromSymMatrix(ctxPtr, res.ricci, mr);
-    s.field("scalarCurvature") = fromSymExpr(ctxPtr, res.scalarCurvature, mr);
+    s.field("scalarCurvature") = fromSymExpr(ctxPtr, res.scalar_curvature, mr);
     s.field("einstein") = fromSymMatrix(ctxPtr, res.einstein, mr);
     return s;
 }
@@ -5283,11 +5309,13 @@ numkit::Value symRicci(const numkit::Value &metric, const numkit::Value &coords,
     Ctx &c = *ctxPtr;
     SymMatrix g = toSymMatrix(metric, c, "ricci");
     keel::Array<Expr> x = toSymVector(coords, c, "ricci");
-    SymMatrix R = ricciTensor(c, g, x);
-    if (R.empty() && !g.empty()) {
+    if (g.empty())
+        return fromSymMatrix(ctxPtr, g, mr);
+    auto R = ricci_tensor(c, g, x);
+    if (!R.is_ok() || R->empty()) {
         casFail("nk:ricci:failed", "ricci: metric is singular or dimensions do not match coordinates");
     }
-    return fromSymMatrix(ctxPtr, R, mr);
+    return fromSymMatrix(ctxPtr, *R, mr);
 }
 
 numkit::Value symScalarCurvature(const numkit::Value &metric, const numkit::Value &coords,
@@ -5299,11 +5327,11 @@ numkit::Value symScalarCurvature(const numkit::Value &metric, const numkit::Valu
     Ctx &c = *ctxPtr;
     SymMatrix g = toSymMatrix(metric, c, "scalarcurvature");
     keel::Array<Expr> x = toSymVector(coords, c, "scalarcurvature");
-    Expr R = scalarCurvature(c, g, x);
-    if (R.isNull()) {
+    auto R = scalar_curvature(c, g, x);
+    if (!R.is_ok() || R->is_null()) {
         casFail("nk:scalarcurvature:failed", "scalarcurvature: metric is singular or dimensions do not match");
     }
-    return fromSymExpr(ctxPtr, R, mr);
+    return fromSymExpr(ctxPtr, *R, mr);
 }
 
 numkit::Value symGeodesic(keel::ArrayRef<numkit::Value> args,
@@ -5318,8 +5346,8 @@ numkit::Value symGeodesic(keel::ArrayRef<numkit::Value> args,
     keel::Array<Expr> x = toSymVector(args[1], c, "geodesic");
     keel::Array<Expr> vel = (args.size() >= 3) ? toSymVector(args[2], c, "geodesic") : keel::Array<Expr>{};
     keel::Array<Expr> acc = (args.size() >= 4) ? toSymVector(args[3], c, "geodesic") : keel::Array<Expr>{};
-    GeodesicResult res = geodesicEquations(c, g, x, vel, acc);
-    if (!res.certified) {
+    GeodesicResult res = geodesic_equations(c, g, x, vel, acc);
+    if (!res.is_proved()) {
         casFail("nk:geodesic:failed", keel::format("geodesic: {}", res.reason));
     }
     return fromSymVector(ctxPtr, res.equations, /*column=*/true, mr);
@@ -5340,12 +5368,12 @@ numkit::Value symLineIntegral(keel::ArrayRef<numkit::Value> args,
     DefiniteIntegral res;
     if (args[0].numel() > 1) {
         keel::Array<Expr> field = toSymVector(args[0], c, "lineintegral");
-        res = lineIntegralVector(c, field, vars, curve, t, a, b);
+        res = line_integral_vector(c, field, vars, curve, t, a, b);
     } else {
         Expr f = toSymExpr(args[0], c, "lineintegral");
-        res = lineIntegralScalar(c, f, vars, curve, t, a, b);
+        res = line_integral_scalar(c, f, vars, curve, t, a, b);
     }
-    if (!res.proved()) {
+    if (!res.is_proved()) {
         casFail("nk:lineintegral:failed", keel::format("lineintegral: {}", res.reason));
     }
     return fromSymExpr(ctxPtr, res.value, mr);
@@ -5369,12 +5397,12 @@ numkit::Value symSurfaceIntegral(keel::ArrayRef<numkit::Value> args,
     DefiniteIntegral res;
     if (args[0].numel() > 1) {
         keel::Array<Expr> field = toSymVector(args[0], c, "surfaceintegral");
-        res = surfaceIntegralVector(c, field, vars, surface, uBound, vBound);
+        res = surface_integral_vector(c, field, vars, surface, uBound, vBound);
     } else {
         Expr f = toSymExpr(args[0], c, "surfaceintegral");
-        res = surfaceIntegralScalar(c, f, vars, surface, uBound, vBound);
+        res = surface_integral_scalar(c, f, vars, surface, uBound, vBound);
     }
-    if (!res.proved()) {
+    if (!res.is_proved()) {
         casFail("nk:surfaceintegral:failed", keel::format("surfaceintegral: {}", res.reason));
     }
     return fromSymExpr(ctxPtr, res.value, mr);
@@ -5427,8 +5455,8 @@ numkit::BuiltinClass makeSymBuiltinClass()
         if (self.objectCount() == 0)
             return keel::String::from("  [empty sym]\n");
         if (self.objectCount() == 1 && self.dims().rows() == 1 && self.dims().cols() == 1)
-            return keel::format("  {}\n", c.toString(toSymExpr(self, c, "disp")));
-        return keel::format("  {}\n", toSymMatrix(self, c, "disp").toString(c));
+            return keel::format("  {}\n", c.to_string(toSymExpr(self, c, "disp")));
+        return keel::format("  {}\n", toSymMatrix(self, c, "disp").to_string(c));
     };
 
     // Binary & unary operator overloads
@@ -5488,7 +5516,12 @@ numkit::BuiltinClass makeSymBuiltinClass()
             casFail("nk:mtimes:innerDimMismatch",
                         "mtimes: inner matrix dimensions must agree");
         }
-        outs[0] = fromSymMatrix(ctxPtr, A.mul(c, B), mr);
+        auto prod = A.mul(c, B);
+        if (!prod.is_ok()) {
+            casFail("nk:mtimes:innerDimMismatch",
+                        "mtimes: inner matrix dimensions must agree");
+        }
+        outs[0] = fromSymMatrix(ctxPtr, *prod, mr);
     });
 
     cls.ops.put(keel::String::from("rdivide"), [](Value &, keel::ArrayRef<Value> args, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
@@ -5496,7 +5529,7 @@ numkit::BuiltinClass makeSymBuiltinClass()
         auto ctxPtr = defaultCtx();
         Ctx &c = *ctxPtr;
         outs[0] = mapSymElementwiseBinary(args[0], args[1], c, [&](Expr a, Expr b) {
-            if (c.isZero(b))
+            if (c.is_zero(b))
                 casFail("nk:rdivide:divByZero", "rdivide: symbolic division by zero");
             return c.div(a, b);
         }, mr, "rdivide");
@@ -5508,7 +5541,7 @@ numkit::BuiltinClass makeSymBuiltinClass()
         Ctx &c = *ctxPtr;
         SymMatrix B = toSymMatrix(args[1], c, "mrdivide");
         if (B.rows() == 1 && B.cols() == 1) {
-            if (c.isZero(B(0, 0)))
+            if (c.is_zero(B(0, 0)))
                 casFail("nk:mrdivide:divByZero", "mrdivide: symbolic division by zero");
             outs[0] = mapSymElementwiseBinary(args[0], args[1], c, [&](Expr a, Expr b) {
                 return c.div(a, b);
@@ -5516,13 +5549,16 @@ numkit::BuiltinClass makeSymBuiltinClass()
             return;
         }
         SymMatrix A = toSymMatrix(args[0], c, "mrdivide");
-        if (!B.isSquare() || A.cols() != B.rows()) {
+        if (!B.is_square() || A.cols() != B.rows()) {
             casFail("nk:mrdivide:dimMismatch", "mrdivide: matrix dimensions must agree");
         }
-        SymMatrix Binv = inv(c, B);
-        if (Binv.empty())
+        auto Binv = inv(c, B);
+        if (!Binv.is_ok() || Binv->empty())
             casFail("nk:mrdivide:singular", "mrdivide: divisor matrix is singular");
-        outs[0] = fromSymMatrix(ctxPtr, A.mul(c, Binv), mr);
+        auto prod = A.mul(c, *Binv);
+        if (!prod.is_ok())
+            casFail("nk:mrdivide:dimMismatch", "mrdivide: matrix dimensions must agree");
+        outs[0] = fromSymMatrix(ctxPtr, *prod, mr);
     });
 
     cls.ops.put(keel::String::from("ldivide"), [](Value &, keel::ArrayRef<Value> args, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
@@ -5530,7 +5566,7 @@ numkit::BuiltinClass makeSymBuiltinClass()
         auto ctxPtr = defaultCtx();
         Ctx &c = *ctxPtr;
         outs[0] = mapSymElementwiseBinary(args[0], args[1], c, [&](Expr a, Expr b) {
-            if (c.isZero(a))
+            if (c.is_zero(a))
                 casFail("nk:ldivide:divByZero", "ldivide: symbolic division by zero");
             return c.div(b, a);
         }, mr, "ldivide");
@@ -5542,7 +5578,7 @@ numkit::BuiltinClass makeSymBuiltinClass()
         Ctx &c = *ctxPtr;
         SymMatrix A = toSymMatrix(args[0], c, "mldivide");
         if (A.rows() == 1 && A.cols() == 1) {
-            if (c.isZero(A(0, 0)))
+            if (c.is_zero(A(0, 0)))
                 casFail("nk:mldivide:divByZero", "mldivide: symbolic division by zero");
             outs[0] = mapSymElementwiseBinary(args[0], args[1], c, [&](Expr a, Expr b) {
                 return c.div(b, a);
@@ -5571,29 +5607,37 @@ numkit::BuiltinClass makeSymBuiltinClass()
             outs[0] = fromSymExpr(ctxPtr, c.pow(A(0, 0), B(0, 0)), mr);
             return;
         }
-        if (!A.isSquare() || B.rows() != 1 || B.cols() != 1 || c.kind(B(0, 0)) != NodeKind::Number) {
+        if (!A.is_square() || B.rows() != 1 || B.cols() != 1 || c.kind(B(0, 0)) != NodeKind::Number) {
             casFail("nk:mpower:invalidMatrixPower",
                         "mpower: matrix power requires a square matrix and an integer scalar exponent");
         }
-        const Rational &rn = c.numberValue(B(0, 0));
-        keel::i64 expI64 = 0;
-        if (!rn.fitsInt64(expI64)) {
+        const Rational &rn = c.number_value(B(0, 0));
+        auto expRes = rn.to_i64();
+        if (!expRes.is_ok()) {
             casFail("nk:mpower:nonIntegerMatrixPower",
                         "mpower: matrix exponent must be an integer");
         }
-        keel::i32 n = keel::as<keel::i32>(expI64);
+        keel::i32 n = keel::as<keel::i32>(*expRes);
         SymMatrix base = A;
         if (n < 0) {
-            base = inv(c, A);
-            if (base.empty())
+            auto invRes = inv(c, A);
+            if (!invRes.is_ok() || invRes->empty())
                 casFail("nk:mpower:singular", "mpower: matrix is singular");
+            base = keel::move(*invRes);
             n = -n;
         }
         SymMatrix res = SymMatrix::eye(c, A.rows());
         while (n > 0) {
-            if (n & 1)
-                res = res.mul(c, base);
-            base = base.mul(c, base);
+            if (n & 1) {
+                auto p = res.mul(c, base);
+                if (!p.is_ok())
+                    casFail("nk:mpower:invalidMatrixPower", "mpower: matrix multiplication failed");
+                res = keel::move(*p);
+            }
+            auto b2 = base.mul(c, base);
+            if (!b2.is_ok())
+                casFail("nk:mpower:invalidMatrixPower", "mpower: matrix multiplication failed");
+            base = keel::move(*b2);
             n >>= 1;
         }
         outs[0] = fromSymMatrix(ctxPtr, res, mr);
@@ -5964,9 +6008,9 @@ numkit::BuiltinClass makeSymBuiltinClass()
                 const ObjectState *st = idx.objectStateAt(i);
                 if (!st || !st->native) return false;
                 const Expr e = static_cast<const SymPayload *>(st->native.get())->expr;
-                if (c.kind(e) != NodeKind::Func || c.childCount(e) != 2)
+                if (c.kind(e) != NodeKind::Func || c.child_count(e) != 2)
                     return false;
-                const keel::StringRef fn = c.funcName(e).as_ref();
+                const keel::StringRef fn = c.func_name(e);
                 if (fn != "__eq" && fn != "__ne" && fn != "__lt" &&
                     fn != "__le" && fn != "__gt" && fn != "__ge")
                     return false;

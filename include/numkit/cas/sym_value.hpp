@@ -7,8 +7,8 @@
 #include <keel/ref.h>
 #include <keel/smart_ptr.h>
 #include <keel/string.h>
-#include <keel/cas/core/expr.hpp>
-#include <keel/cas/linalg/symmatrix.hpp>
+#include <keel/cas/core/expr.h>
+#include <keel/cas/linalg/symmatrix.h>
 #include <numkit/value/object.hpp>
 #include <numkit/value/value.hpp>
 

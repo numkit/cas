@@ -52,7 +52,7 @@ if(NOT TARGET keel::bignum)
     FetchContent_Declare(
         keel_bignum
         GIT_REPOSITORY https://github.com/keelcpp/bignum.git
-        GIT_TAG        f8f729794d47ef1403ac45701fc141a0939f87d0
+        GIT_TAG        ddc0ccaba4cb50ebf145db690970a20dd0ed9a8c
     )
     FetchContent_MakeAvailable(keel_bignum)
 endif()
@@ -71,7 +71,7 @@ if(NOT TARGET keel::cas)
     FetchContent_Declare(
         keel_cas
         GIT_REPOSITORY https://github.com/keelcpp/cas.git
-        GIT_TAG        26e3b1568c3a90b37169ebd42cb058a3d888073f
+        GIT_TAG        be6d73cb94dc3b51ef17e2a300bbe9d2753f3001
     )
     FetchContent_MakeAvailable(keel_cas)
 endif()

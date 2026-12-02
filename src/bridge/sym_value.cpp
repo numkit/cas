@@ -13,19 +13,19 @@
 #include <numkit/cas/sym_value.hpp>
 
 #include <numkit/cas/parse_expr.hpp>
-#include <keel/cas/core/series.h>
-#include <keel/cas/core/simplify.h>
-#include <keel/cas/core/symsolve.h>
-#include <keel/cas/integrate/ratint.h>
-#include <keel/cas/linalg/symmatrix.h>
-#include <keel/cas/ode/dsolve.h>
-#include <keel/cas/pde/pdsolve.h>
-#include <keel/cas/poly/groebner.h>
-#include <keel/cas/poly/solve.h>
-#include <keel/cas/poly/zassenhaus.h>
-#include <keel/cas/transform/fourier.h>
-#include <keel/cas/transform/laplace.h>
-#include <keel/cas/transform/ztrans.h>
+#include <stem/cas/core/series.h>
+#include <stem/cas/core/simplify.h>
+#include <stem/cas/core/symsolve.h>
+#include <stem/cas/integrate/ratint.h>
+#include <stem/cas/linalg/symmatrix.h>
+#include <stem/cas/ode/dsolve.h>
+#include <stem/cas/pde/pdsolve.h>
+#include <stem/cas/poly/groebner.h>
+#include <stem/cas/poly/solve.h>
+#include <stem/cas/poly/zassenhaus.h>
+#include <stem/cas/transform/fourier.h>
+#include <stem/cas/transform/laplace.h>
+#include <stem/cas/transform/ztrans.h>
 
 #include <numkit/sys/plugin.hpp>
 #include <numkit/value/argcheck.hpp>
@@ -34,7 +34,7 @@
 
 namespace numkit::cas {
 
-using namespace keel::cas;
+using namespace stem::cas;
 
 namespace {
 

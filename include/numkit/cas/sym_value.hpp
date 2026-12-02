@@ -7,17 +7,17 @@
 #include <keel/ref.h>
 #include <keel/smart_ptr.h>
 #include <keel/string.h>
-#include <keel/cas/core/expr.h>
-#include <keel/cas/linalg/symmatrix.h>
+#include <stem/cas/core/expr.h>
+#include <stem/cas/linalg/symmatrix.h>
 #include <numkit/value/object.hpp>
 #include <numkit/value/value.hpp>
 
 
 namespace numkit::cas {
 
-using keel::cas::Ctx;
-using keel::cas::Expr;
-using keel::cas::SymMatrix;
+using stem::cas::Ctx;
+using stem::cas::Expr;
+using stem::cas::SymMatrix;
 
 struct SymPayload : public numkit::NativePayload
 {

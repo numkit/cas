@@ -1,7 +1,7 @@
-// include/numkit/cas/parse_expr.hpp — throwing parseExpr adapter over keel::cas::parse_expr.
+// include/numkit/cas/parse_expr.hpp — throwing parseExpr adapter over stem::cas::parse_expr.
 #pragma once
 
-#include <keel/cas/core/parser.h>
+#include <stem/cas/core/parser.h>
 #include <keel/core.h>
 #include <keel/exception.h>
 #include <keel/string.h>
@@ -20,9 +20,9 @@ private:
     keel::usize pos_;
 };
 
-inline keel::cas::Expr parseExpr(keel::cas::Ctx &c, keel::StringRef src)
+inline stem::cas::Expr parseExpr(stem::cas::Ctx &c, keel::StringRef src)
 {
-    auto res = keel::cas::parse_expr(c, src);
+    auto res = stem::cas::parse_expr(c, src);
     if (!res.is_ok()) {
         throw ParseError(res.error().offset, res.error().message.as_ref());
     }

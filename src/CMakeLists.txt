@@ -9,7 +9,7 @@ if(TARGET numkit_value AND TARGET numkit_sys)
     target_include_directories(numkit_cas_core
         PUBLIC ${PROJECT_SOURCE_DIR}/include
     )
-    target_link_libraries(numkit_cas_core PUBLIC numkit_value numkit_sys keel::cas)
+    target_link_libraries(numkit_cas_core PUBLIC numkit_value numkit_sys stem::cas)
     target_compile_features(numkit_cas_core PUBLIC cxx_std_20)
 
     if(MSVC)
@@ -29,7 +29,7 @@ if(TARGET numkit_value AND TARGET numkit_sys)
         PUBLIC ${PROJECT_SOURCE_DIR}/include
         PRIVATE ${PROJECT_SOURCE_DIR}/src
     )
-    target_link_libraries(numkit_cas PUBLIC numkit_cas_core numkit_value numkit_sys numkit_value_c keel::cas)
+    target_link_libraries(numkit_cas PUBLIC numkit_cas_core numkit_value numkit_sys numkit_value_c stem::cas)
     target_compile_features(numkit_cas PUBLIC cxx_std_20)
 
     if(APPLE)
@@ -55,5 +55,5 @@ else()
     target_include_directories(numkit_cas
         INTERFACE ${PROJECT_SOURCE_DIR}/include
     )
-    target_link_libraries(numkit_cas INTERFACE keel::cas)
+    target_link_libraries(numkit_cas INTERFACE stem::cas)
 endif()

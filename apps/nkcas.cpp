@@ -16,16 +16,16 @@
 #include <keel/fs.h>
 #include <keel/string.h>
 #include <numkit/cas/parse_expr.hpp>
-#include <keel/cas/core/series.h>
-#include <keel/cas/core/simplify.h>
-#include <keel/cas/core/symsolve.h>
-#include <keel/cas/integrate/ratint.h>
-#include <keel/cas/ode/dsolve.h>
-#include <keel/cas/poly/solve.h>
-#include <keel/cas/rubi/rules.h>
-#include <keel/cas/transform/fourier.h>
-#include <keel/cas/transform/laplace.h>
-#include <keel/cas/transform/ztrans.h>
+#include <stem/cas/core/series.h>
+#include <stem/cas/core/simplify.h>
+#include <stem/cas/core/symsolve.h>
+#include <stem/cas/integrate/ratint.h>
+#include <stem/cas/ode/dsolve.h>
+#include <stem/cas/poly/solve.h>
+#include <stem/cas/rubi/rules.h>
+#include <stem/cas/transform/fourier.h>
+#include <stem/cas/transform/laplace.h>
+#include <stem/cas/transform/ztrans.h>
 
 #include "corpus_runner.hpp"
 
@@ -153,8 +153,8 @@ bool splitLine(keel::StringRef line, keel::String &cmd,
 int runSubs(keel::StringRef exprSrc, keel::StringRef fromSrc,
             keel::StringRef toSrc)
 {
-    keel::cas::Ctx ctx;
-    keel::cas::Expr f, from, to;
+    stem::cas::Ctx ctx;
+    stem::cas::Expr f, from, to;
     try {
         f = numkit::cas::parseExpr(ctx, exprSrc);
         from = numkit::cas::parseExpr(ctx, fromSrc);
@@ -170,8 +170,8 @@ int runSubs(keel::StringRef exprSrc, keel::StringRef fromSrc,
 int runEval(keel::StringRef exprSrc, keel::StringRef varName,
             keel::StringRef valSrc)
 {
-    keel::cas::Ctx ctx;
-    keel::cas::Expr f;
+    stem::cas::Ctx ctx;
+    stem::cas::Expr f;
     try {
         f = numkit::cas::parseExpr(ctx, exprSrc);
     } catch (const numkit::cas::ParseError &e) {
@@ -180,7 +180,7 @@ int runEval(keel::StringRef exprSrc, keel::StringRef varName,
     }
     keel::Array<keel::Pair<keel::StringRef, double>> env;
     if (!varName.empty()) {
-        keel::cas::Expr valExpr;
+        stem::cas::Expr valExpr;
         try {
             valExpr = numkit::cas::parseExpr(ctx, valSrc);
         } catch (const numkit::cas::ParseError &e) {
@@ -206,8 +206,8 @@ int runEval(keel::StringRef exprSrc, keel::StringRef varName,
 int runTaylor(keel::StringRef exprSrc, keel::StringRef varName,
               keel::StringRef x0Src, int order)
 {
-    keel::cas::Ctx ctx;
-    keel::cas::Expr f, x0;
+    stem::cas::Ctx ctx;
+    stem::cas::Expr f, x0;
     try {
         f = numkit::cas::parseExpr(ctx, exprSrc);
         x0 = x0Src.empty() ? ctx.zero() : numkit::cas::parseExpr(ctx, x0Src);
@@ -215,8 +215,8 @@ int runTaylor(keel::StringRef exprSrc, keel::StringRef varName,
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
-    const keel::cas::Expr var = ctx.symbol(varName);
-    const auto out = keel::cas::taylor(ctx, f, var, x0, order);
+    const stem::cas::Expr var = ctx.symbol(varName);
+    const auto out = stem::cas::taylor(ctx, f, var, x0, order);
     if (!out.is_ok()) {
         keel::println("Unevaluated (pole, branch point, or beyond series domain)");
         return 2;
@@ -228,8 +228,8 @@ int runTaylor(keel::StringRef exprSrc, keel::StringRef varName,
 int runLimit(keel::StringRef exprSrc, keel::StringRef varName,
              keel::StringRef x0Src)
 {
-    keel::cas::Ctx ctx;
-    keel::cas::Expr f, x0;
+    stem::cas::Ctx ctx;
+    stem::cas::Expr f, x0;
     try {
         f = numkit::cas::parseExpr(ctx, exprSrc);
         x0 = x0Src.empty() ? ctx.zero() : numkit::cas::parseExpr(ctx, x0Src);
@@ -237,8 +237,8 @@ int runLimit(keel::StringRef exprSrc, keel::StringRef varName,
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
-    const keel::cas::Expr var = ctx.symbol(varName);
-    const keel::cas::LimitResult r = keel::cas::limit(ctx, f, var, x0);
+    const stem::cas::Expr var = ctx.symbol(varName);
+    const stem::cas::LimitResult r = stem::cas::limit(ctx, f, var, x0);
     if (r.is_proved()) {
         keel::println("{}", ctx.to_string(r.value));
         return 0;
@@ -254,8 +254,8 @@ int runLimit(keel::StringRef exprSrc, keel::StringRef varName,
 int runResidue(keel::StringRef exprSrc, keel::StringRef varName,
                keel::StringRef z0Src)
 {
-    keel::cas::Ctx ctx;
-    keel::cas::Expr f, z0;
+    stem::cas::Ctx ctx;
+    stem::cas::Expr f, z0;
     try {
         f = numkit::cas::parseExpr(ctx, exprSrc);
         z0 = z0Src.empty() ? ctx.zero() : numkit::cas::parseExpr(ctx, z0Src);
@@ -263,8 +263,8 @@ int runResidue(keel::StringRef exprSrc, keel::StringRef varName,
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
-    const keel::cas::Expr var = ctx.symbol(varName.empty() ? keel::StringRef("x") : varName);
-    const auto res = keel::cas::residue(ctx, f, var, z0);
+    const stem::cas::Expr var = ctx.symbol(varName.empty() ? keel::StringRef("x") : varName);
+    const auto res = stem::cas::residue(ctx, f, var, z0);
     if (!res.is_ok()) {
         keel::println("Unevaluated (essential singularity, branch point, or beyond domain)");
         return 2;
@@ -276,8 +276,8 @@ int runResidue(keel::StringRef exprSrc, keel::StringRef varName,
 int runDefInt(keel::StringRef exprSrc, keel::StringRef varName,
               keel::StringRef aSrc, keel::StringRef bSrc)
 {
-    keel::cas::Ctx ctx;
-    keel::cas::Expr f, a, b;
+    stem::cas::Ctx ctx;
+    stem::cas::Expr f, a, b;
     try {
         f = numkit::cas::parseExpr(ctx, exprSrc);
         a = numkit::cas::parseExpr(ctx, aSrc);
@@ -286,9 +286,9 @@ int runDefInt(keel::StringRef exprSrc, keel::StringRef varName,
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
-    const keel::cas::Expr var = ctx.symbol(varName);
-    const keel::cas::DefiniteIntegral r =
-        keel::cas::definite_integrate(ctx, f, var, a, b);
+    const stem::cas::Expr var = ctx.symbol(varName);
+    const stem::cas::DefiniteIntegral r =
+        stem::cas::definite_integrate(ctx, f, var, a, b);
     if (r.is_proved()) {
         keel::println("{}", ctx.to_string(r.value));
         keel::println("[certificate: PROVED_SYMBOLIC]");
@@ -305,8 +305,8 @@ int runDefInt(keel::StringRef exprSrc, keel::StringRef varName,
 int runSymSum(keel::StringRef exprSrc, keel::StringRef varName,
               keel::StringRef aSrc, keel::StringRef bSrc)
 {
-    keel::cas::Ctx ctx;
-    keel::cas::Expr f, a, b;
+    stem::cas::Ctx ctx;
+    stem::cas::Expr f, a, b;
     try {
         f = numkit::cas::parseExpr(ctx, exprSrc);
         a = numkit::cas::parseExpr(ctx, aSrc);
@@ -315,9 +315,9 @@ int runSymSum(keel::StringRef exprSrc, keel::StringRef varName,
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
-    const keel::cas::Expr var = ctx.symbol(varName);
-    const keel::cas::SymSumResult r =
-        keel::cas::symsum(ctx, f, var, a, b);
+    const stem::cas::Expr var = ctx.symbol(varName);
+    const stem::cas::SymSumResult r =
+        stem::cas::symsum(ctx, f, var, a, b);
     if (r.is_proved()) {
         keel::println("{}", ctx.to_string(r.value));
         keel::println("[certificate: PROVED_SYMBOLIC]");
@@ -334,8 +334,8 @@ int runSymSum(keel::StringRef exprSrc, keel::StringRef varName,
 int runPade(keel::StringRef exprSrc, keel::StringRef varName,
             keel::StringRef x0Src, int m, int n)
 {
-    keel::cas::Ctx ctx;
-    keel::cas::Expr f, x0;
+    stem::cas::Ctx ctx;
+    stem::cas::Expr f, x0;
     try {
         f = numkit::cas::parseExpr(ctx, exprSrc);
         x0 = x0Src.empty() ? ctx.zero() : numkit::cas::parseExpr(ctx, x0Src);
@@ -343,9 +343,9 @@ int runPade(keel::StringRef exprSrc, keel::StringRef varName,
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
-    const keel::cas::Expr var = ctx.symbol(varName);
-    const keel::cas::PadeResult r =
-        keel::cas::pade(ctx, f, var, x0, m, n);
+    const stem::cas::Expr var = ctx.symbol(varName);
+    const stem::cas::PadeResult r =
+        stem::cas::pade(ctx, f, var, x0, m, n);
     if (r.is_proved()) {
         keel::println("{}", ctx.to_string(r.value));
         keel::println("[certificate: PROVED_SYMBOLIC]");
@@ -358,19 +358,19 @@ int runPade(keel::StringRef exprSrc, keel::StringRef varName,
 int runLaplace(keel::StringRef exprSrc, keel::StringRef inVarName,
                keel::StringRef outVarName, bool inverse)
 {
-    keel::cas::Ctx ctx;
-    keel::cas::Expr f;
+    stem::cas::Ctx ctx;
+    stem::cas::Expr f;
     try {
         f = numkit::cas::parseExpr(ctx, exprSrc);
     } catch (const numkit::cas::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
-    const keel::cas::Expr vIn = ctx.symbol(inVarName);
-    const keel::cas::Expr vOut = ctx.symbol(outVarName);
-    const keel::cas::LaplaceResult r =
-        inverse ? keel::cas::ilaplace(ctx, f, vIn, vOut)
-                : keel::cas::laplace(ctx, f, vIn, vOut);
+    const stem::cas::Expr vIn = ctx.symbol(inVarName);
+    const stem::cas::Expr vOut = ctx.symbol(outVarName);
+    const stem::cas::LaplaceResult r =
+        inverse ? stem::cas::ilaplace(ctx, f, vIn, vOut)
+                : stem::cas::laplace(ctx, f, vIn, vOut);
     if (r.is_proved()) {
         keel::println("{}", ctx.to_string(r.expr));
         keel::println("[certificate: PROVED_SYMBOLIC]");
@@ -383,19 +383,19 @@ int runLaplace(keel::StringRef exprSrc, keel::StringRef inVarName,
 int runZTrans(keel::StringRef exprSrc, keel::StringRef inVarName,
               keel::StringRef outVarName, bool inverse)
 {
-    keel::cas::Ctx ctx;
-    keel::cas::Expr f;
+    stem::cas::Ctx ctx;
+    stem::cas::Expr f;
     try {
         f = numkit::cas::parseExpr(ctx, exprSrc);
     } catch (const numkit::cas::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
-    const keel::cas::Expr vIn = ctx.symbol(inVarName);
-    const keel::cas::Expr vOut = ctx.symbol(outVarName);
-    const keel::cas::ZTransResult r =
-        inverse ? keel::cas::iztrans(ctx, f, vIn, vOut)
-                : keel::cas::ztrans(ctx, f, vIn, vOut);
+    const stem::cas::Expr vIn = ctx.symbol(inVarName);
+    const stem::cas::Expr vOut = ctx.symbol(outVarName);
+    const stem::cas::ZTransResult r =
+        inverse ? stem::cas::iztrans(ctx, f, vIn, vOut)
+                : stem::cas::ztrans(ctx, f, vIn, vOut);
     if (r.is_proved()) {
         keel::println("{}", ctx.to_string(r.expr));
         keel::println("[certificate: PROVED_SYMBOLIC]");
@@ -408,19 +408,19 @@ int runZTrans(keel::StringRef exprSrc, keel::StringRef inVarName,
 int runFourier(keel::StringRef exprSrc, keel::StringRef inVarName,
                keel::StringRef outVarName, bool inverse)
 {
-    keel::cas::Ctx ctx;
-    keel::cas::Expr f;
+    stem::cas::Ctx ctx;
+    stem::cas::Expr f;
     try {
         f = numkit::cas::parseExpr(ctx, exprSrc);
     } catch (const numkit::cas::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
-    const keel::cas::Expr vIn = ctx.symbol(inVarName);
-    const keel::cas::Expr vOut = ctx.symbol(outVarName);
-    const keel::cas::FourierResult r =
-        inverse ? keel::cas::ifourier(ctx, f, vIn, vOut)
-                : keel::cas::fourier(ctx, f, vIn, vOut);
+    const stem::cas::Expr vIn = ctx.symbol(inVarName);
+    const stem::cas::Expr vOut = ctx.symbol(outVarName);
+    const stem::cas::FourierResult r =
+        inverse ? stem::cas::ifourier(ctx, f, vIn, vOut)
+                : stem::cas::fourier(ctx, f, vIn, vOut);
     if (r.is_proved()) {
         keel::println("{}", ctx.to_string(r.expr));
         keel::println("[certificate: PROVED_SYMBOLIC]");
@@ -475,8 +475,8 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
             return runResidue(exprSrc, varName, "0");
         return runResidue(exprSrc, varName.substr(0, tab), varName.substr(tab + 1));
     }
-    keel::cas::Ctx ctx;
-    keel::cas::Expr f;
+    stem::cas::Ctx ctx;
+    stem::cas::Expr f;
     try {
         f = numkit::cas::parseExpr(ctx, exprSrc);
     } catch (const numkit::cas::ParseError &e) {
@@ -495,7 +495,7 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
         keel::println("{}", ctx.to_string(ctx.simplify(f)));
         return 0;
     }
-    const keel::cas::Expr var = ctx.symbol(varName);
+    const stem::cas::Expr var = ctx.symbol(varName);
     if (cmd == "diff") {
         keel::println("{}", ctx.to_string(ctx.diff(f, var)));
         return 0;
@@ -517,8 +517,8 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
     if (cmd == "ifourier")
         return runFourier(exprSrc, varName.empty() ? keel::StringRef("w") : varName, "t", true);
     if (cmd == "integrate") {
-        const keel::cas::RationalIntegral r =
-            keel::cas::integrate(ctx, f, var);
+        const stem::cas::RationalIntegral r =
+            stem::cas::integrate(ctx, f, var);
         if (r.is_proved()) {
             keel::println("{}", ctx.to_string(r.antideriv));
             keel::println("[certificate: PROVED_SYMBOLIC]");
@@ -528,7 +528,7 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
         return 2;
     }
     if (cmd == "solve") {
-        auto ratRes = keel::cas::to_rational(ctx, f, var);
+        auto ratRes = stem::cas::to_rational(ctx, f, var);
         if (!ratRes.is_ok() || !ratRes->den.is_const()) {
             keel::println("not a polynomial in {}", varName);
             return 1;
@@ -537,7 +537,7 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
             keel::println("every point (zero polynomial)");
             return 0;
         }
-        const auto roots = keel::cas::solve_real_roots(ratRes->num);
+        const auto roots = stem::cas::solve_real_roots(ratRes->num);
         if (roots.empty())
             keel::println("no real roots");
         for (const auto &s : roots) {
@@ -552,7 +552,7 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
         return 0;
     }
     if (cmd == "symsolve") {
-        const auto roots = keel::cas::solve_symbolic(ctx, f, var);
+        const auto roots = stem::cas::solve_symbolic(ctx, f, var);
         if (roots.empty()) {
             keel::println("no symbolic solutions found");
             return 2;
@@ -562,9 +562,9 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
         return 0;
     }
     if (cmd == "dsolve") {
-        const keel::cas::Expr y = ctx.symbol("y");
-        const keel::cas::OdeResult sol =
-            keel::cas::dsolve1(ctx, f, var, y);
+        const stem::cas::Expr y = ctx.symbol("y");
+        const stem::cas::OdeResult sol =
+            stem::cas::dsolve1(ctx, f, var, y);
         if (sol.is_proved()) {
             keel::println("{}", ctx.to_string(sol.y));
             keel::println("[certificate: PROVED_SYMBOLIC]");
@@ -574,7 +574,7 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
         return 2;
     }
     if (cmd == "factor") {
-        const auto factored = keel::cas::factor_expr(ctx, f, var);
+        const auto factored = stem::cas::factor_expr(ctx, f, var);
         if (!factored.is_ok()) {
             keel::println("not a rational function of {}", varName);
             return 1;
@@ -586,7 +586,7 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
         // Apply the first matching Rubi rule of the committed slice,
         // certified by the Tier-1 gate (dF/dx == integrand).
         const auto F =
-            keel::cas::rubi::rubi_apply(ctx, keel::cas::rubi::slice_tables(),
+            stem::cas::rubi::rubi_apply(ctx, stem::cas::rubi::slice_tables(),
                                         f, var);
         if (!F.is_ok()) {
             keel::println("no certified rule application");

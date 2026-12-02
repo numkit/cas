@@ -57,23 +57,27 @@ if(NOT TARGET keel::bignum)
     FetchContent_MakeAvailable(keel_bignum)
 endif()
 
-if(NOT TARGET keel::cas)
-    find_package(keel_cas QUIET CONFIG)
-    if(TARGET keel::keel_cas AND NOT TARGET keel::cas)
-        add_library(keel::cas ALIAS keel::keel_cas)
+if(NOT TARGET stem::cas)
+    find_package(stem_cas QUIET CONFIG)
+    if(TARGET stem::stem_cas AND NOT TARGET stem::cas)
+        add_library(stem::cas ALIAS stem::stem_cas)
     endif()
 endif()
-if(NOT TARGET keel::cas)
-    set(KEEL_CAS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/cas/CMakeLists.txt" AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL_CAS)
-        set(FETCHCONTENT_SOURCE_DIR_KEEL_CAS "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/cas" CACHE PATH "Local keel_cas checkout")
+if(NOT TARGET stem::cas)
+    set(STEM_CAS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_STEM_CAS)
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../stemcpp/cas/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_STEM_CAS "${CMAKE_CURRENT_SOURCE_DIR}/../../../stemcpp/cas" CACHE PATH "Local stem_cas checkout")
+        elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/cas/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_STEM_CAS "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/cas" CACHE PATH "Local stem_cas checkout")
+        endif()
     endif()
     FetchContent_Declare(
-        keel_cas
-        GIT_REPOSITORY https://github.com/keelcpp/cas.git
-        GIT_TAG        2d712baaaf0ad32f09c5f14bcd669b17cbdf9065
+        stem_cas
+        GIT_REPOSITORY https://github.com/stemcpp/cas.git
+        GIT_TAG        68d4e4e90fb957deba6d75d1d8326c1c39378305
     )
-    FetchContent_MakeAvailable(keel_cas)
+    FetchContent_MakeAvailable(stem_cas)
 endif()
 
 add_subdirectory(src)

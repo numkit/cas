@@ -5,8 +5,8 @@
 #include "corpus_runner.hpp"
 
 #include <numkit/cas/parse_expr.hpp>
-#include <keel/cas/integrate/ratint.h>
-#include <keel/cas/rubi/rules.h>
+#include <stem/cas/integrate/ratint.h>
+#include <stem/cas/rubi/rules.h>
 
 #include <algorithm>
 #include <cmath>
@@ -117,19 +117,19 @@ TaskOutcome runTask(const CorpusTask &t)
 {
     TaskOutcome o;
     o.id = t.id.clone();
-    keel::cas::Ctx ctx;
+    stem::cas::Ctx ctx;
     const keel::u64 startNs = keel::monotonic_ns();
     try {
-        const keel::cas::Expr f = numkit::cas::parseExpr(ctx, t.expr);
-        const keel::cas::Expr var = ctx.symbol(t.var);
+        const stem::cas::Expr f = numkit::cas::parseExpr(ctx, t.expr);
+        const stem::cas::Expr var = ctx.symbol(t.var);
         bool proved = false;
-        keel::cas::Expr F;
+        stem::cas::Expr F;
         keel::String reason;
         if (t.op == "rubi") {
             // The C2 rule engine: certified rule application of the
             // committed slice.
-            auto rubiRes = keel::cas::rubi::rubi_apply(
-                ctx, keel::cas::rubi::slice_tables(), f, var);
+            auto rubiRes = stem::cas::rubi::rubi_apply(
+                ctx, stem::cas::rubi::slice_tables(), f, var);
             if (rubiRes.is_ok()) {
                 F = *rubiRes;
                 proved = true;
@@ -137,14 +137,14 @@ TaskOutcome runTask(const CorpusTask &t)
                 reason.assign("no certified rule application");
             }
         } else if (t.op == "cascade") {
-            keel::cas::RationalIntegral r =
-                keel::cas::integrate(ctx, f, var);
+            stem::cas::RationalIntegral r =
+                stem::cas::integrate(ctx, f, var);
             proved = r.is_proved();
             F = r.antideriv;
             reason = keel::move(r.reason);
         } else {
-            keel::cas::RationalIntegral r =
-                keel::cas::integrate_rational(ctx, f, var);
+            stem::cas::RationalIntegral r =
+                stem::cas::integrate_rational(ctx, f, var);
             proved = r.is_proved();
             F = r.antideriv;
             reason = keel::move(r.reason);
@@ -156,7 +156,7 @@ TaskOutcome runTask(const CorpusTask &t)
             o.answerNodes = ctx.node_count();
             o.answerLeaves = ctx.leaf_count(F);
             if (!t.ref.empty()) {
-                const keel::cas::Expr refExpr =
+                const stem::cas::Expr refExpr =
                     numkit::cas::parseExpr(ctx, t.ref);
                 o.refLeaves = ctx.leaf_count(refExpr);
                 if (o.refLeaves > 0) {

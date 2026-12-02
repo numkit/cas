@@ -2,15 +2,15 @@
 #include <keel/core.h>
 #include <keel/bigint.h>
 #include <keel/rational.h>
-#include <keel/cas/core/expr.h>
-#include <keel/cas/integrate/ratint.h>
-#include <keel/cas/poly/algebraic.h>
+#include <stem/cas/core/expr.h>
+#include <stem/cas/integrate/ratint.h>
+#include <stem/cas/poly/algebraic.h>
 
 #include <cstdio>
 #include <string>
 #include <vector>
 
-using namespace keel::cas;
+using namespace stem::cas;
 
 namespace {
 

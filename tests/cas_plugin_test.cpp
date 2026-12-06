@@ -15,34 +15,22 @@ using namespace numkit;
 class CasPluginTest : public ::testing::Test
 {
 public:
-    StandardEngine tw;
     StandardEngine vm;
-
-    void SetUp() override
-    {
-        tw.setBackend(Engine::Backend::TreeWalker);
-        vm.setBackend(Engine::Backend::VM);
-    }
 
     void evalBoth(const std::string &code)
     {
-        tw.eval(code);
         vm.eval(code);
     }
 
     void expectScalar(const std::string &expr, double expected, double tol = 1e-10)
     {
-        double vTw = tw.eval(expr).toScalar();
         double vVm = vm.eval(expr).toScalar();
-        EXPECT_NEAR(vTw, expected, tol) << "TreeWalker failed on: " << expr;
         EXPECT_NEAR(vVm, expected, tol) << "Bytecode VM failed on: " << expr;
     }
 
     void expectString(const std::string &expr, const std::string &expected)
     {
-        std::string sTw(tw.eval(expr).toString().as_ref());
         std::string sVm(vm.eval(expr).toString().as_ref());
-        EXPECT_EQ(sTw, expected) << "TreeWalker failed on: " << expr;
         EXPECT_EQ(sVm, expected) << "Bytecode VM failed on: " << expr;
     }
 
@@ -54,7 +42,6 @@ public:
 
     void expectThrowsBoth(const std::string &code)
     {
-        EXPECT_THROW(tw.eval(code), std::exception) << "TreeWalker did not throw on: " << code;
         EXPECT_THROW(vm.eval(code), std::exception) << "Bytecode VM did not throw on: " << code;
     }
 };

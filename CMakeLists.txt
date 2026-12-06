@@ -52,7 +52,7 @@ if(NOT TARGET keel::bignum)
     FetchContent_Declare(
         keel_bignum
         GIT_REPOSITORY https://github.com/keelcpp/bignum.git
-        GIT_TAG        ddc0ccaba4cb50ebf145db690970a20dd0ed9a8c
+        GIT_TAG        827a0e4d49ac60015df28ea66243179cdddbc32d
     )
     FetchContent_MakeAvailable(keel_bignum)
 endif()

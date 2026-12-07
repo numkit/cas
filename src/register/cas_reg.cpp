@@ -153,7 +153,7 @@ void expand_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutAr
 void factor_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 1, 2, "factor");
-    symFactor(args, nargout, outs, mrOf(ctx));
+    symFactor(outs, args, nargout, mrOf(ctx));
 }
 
 void collect_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArrayRef<Value> outs, CallContext &ctx)
@@ -165,13 +165,13 @@ void collect_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutA
 void coeffs_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 1, 2, "coeffs");
-    symCoeffs(args, nargout, outs, mrOf(ctx));
+    symCoeffs(outs, args, nargout, mrOf(ctx));
 }
 
 void numden_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 1, 1, "numden");
-    symNumden(args[0], nargout, outs, mrOf(ctx));
+    symNumden(outs, args[0], nargout, mrOf(ctx));
 }
 
 void partfrac_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArrayRef<Value> outs, CallContext &ctx)
@@ -219,7 +219,7 @@ void mtaylor_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutA
 void pade_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 3, 5, "pade");
-    symPade(args, nargout, outs, mrOf(ctx));
+    symPade(outs, args, nargout, mrOf(ctx));
 }
 
 void symsum_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArrayRef<Value> outs, CallContext &ctx)
@@ -243,7 +243,7 @@ void eulermaclaurin_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, kee
 void solve_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 1, 64, "solve");
-    symSolve(args, nargout, outs, mrOf(ctx));
+    symSolve(outs, args, nargout, mrOf(ctx));
 }
 
 void groebner_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArrayRef<Value> outs, CallContext &ctx)
@@ -369,7 +369,7 @@ void adjugate_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::Mut
 void jordan_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 1, 1, "jordan");
-    symJordan(args[0], nargout, outs, mrOf(ctx));
+    symJordan(outs, args[0], nargout, mrOf(ctx));
 }
 
 void jacobian_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArrayRef<Value> outs, CallContext &ctx)

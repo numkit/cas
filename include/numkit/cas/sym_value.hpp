@@ -112,16 +112,16 @@ numkit::Value symSimplify(const numkit::Value &v,
                           keel::Allocator *mr = nullptr);
 numkit::Value symExpand(const numkit::Value &v,
                         keel::Allocator *mr = nullptr);
-void symFactor(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
-               keel::MutArrayRef<numkit::Value> outs,
+void symFactor(keel::MutArrayRef<numkit::Value> outs,
+               keel::ArrayRef<numkit::Value> args, keel::usize nargout,
                keel::Allocator *mr = nullptr);
 numkit::Value symCollect(keel::ArrayRef<numkit::Value> args,
                          keel::Allocator *mr = nullptr);
-void symCoeffs(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
-               keel::MutArrayRef<numkit::Value> outs,
+void symCoeffs(keel::MutArrayRef<numkit::Value> outs,
+               keel::ArrayRef<numkit::Value> args, keel::usize nargout,
                keel::Allocator *mr = nullptr);
-void symNumden(const numkit::Value &v, keel::usize nargout,
-               keel::MutArrayRef<numkit::Value> outs,
+void symNumden(keel::MutArrayRef<numkit::Value> outs,
+               const numkit::Value &v, keel::usize nargout,
                keel::Allocator *mr = nullptr);
 numkit::Value symPartfrac(keel::ArrayRef<numkit::Value> args,
                           keel::Allocator *mr = nullptr);
@@ -145,8 +145,8 @@ numkit::Value symLaurent(keel::ArrayRef<numkit::Value> args,
                          keel::Allocator *mr = nullptr);
 numkit::Value symMtaylor(keel::ArrayRef<numkit::Value> args,
                          keel::Allocator *mr = nullptr);
-void symPade(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
-             keel::MutArrayRef<numkit::Value> outs,
+void symPade(keel::MutArrayRef<numkit::Value> outs,
+             keel::ArrayRef<numkit::Value> args, keel::usize nargout,
              keel::Allocator *mr = nullptr);
 numkit::Value symResidue(keel::ArrayRef<numkit::Value> args,
                          keel::Allocator *mr = nullptr);
@@ -156,8 +156,8 @@ numkit::Value symFiniteDiff(keel::ArrayRef<numkit::Value> args,
                             keel::Allocator *mr = nullptr);
 numkit::Value symEulerMaclaurin(keel::ArrayRef<numkit::Value> args,
                                 keel::Allocator *mr = nullptr);
-void symSolve(keel::ArrayRef<numkit::Value> args, keel::usize nargout,
-              keel::MutArrayRef<numkit::Value> outs,
+void symSolve(keel::MutArrayRef<numkit::Value> outs,
+              keel::ArrayRef<numkit::Value> args, keel::usize nargout,
               keel::Allocator *mr = nullptr);
 numkit::Value symGroebner(keel::ArrayRef<numkit::Value> args,
                           keel::Allocator *mr = nullptr);
@@ -193,24 +193,24 @@ numkit::Value symCharpoly(keel::ArrayRef<numkit::Value> args,
                           keel::Allocator *mr = nullptr);
 numkit::Value symRank(const numkit::Value &A,
                       keel::Allocator *mr = nullptr);
-void symRref(const numkit::Value &A, keel::usize nargout,
-             keel::MutArrayRef<numkit::Value> outs,
+void symRref(keel::MutArrayRef<numkit::Value> outs,
+             const numkit::Value &A, keel::usize nargout,
              keel::Allocator *mr = nullptr);
 numkit::Value symNull(const numkit::Value &A,
                       keel::Allocator *mr = nullptr);
 numkit::Value symLinsolve(const numkit::Value &A, const numkit::Value &B,
                           keel::Allocator *mr = nullptr);
-void symLu(const numkit::Value &A, keel::usize nargout,
-           keel::MutArrayRef<numkit::Value> outs,
+void symLu(keel::MutArrayRef<numkit::Value> outs,
+           const numkit::Value &A, keel::usize nargout,
            keel::Allocator *mr = nullptr);
-void symQr(const numkit::Value &A, keel::usize nargout,
-           keel::MutArrayRef<numkit::Value> outs,
+void symQr(keel::MutArrayRef<numkit::Value> outs,
+           const numkit::Value &A, keel::usize nargout,
            keel::Allocator *mr = nullptr);
-void symEig(const numkit::Value &A, keel::usize nargout,
-            keel::MutArrayRef<numkit::Value> outs,
+void symEig(keel::MutArrayRef<numkit::Value> outs,
+            const numkit::Value &A, keel::usize nargout,
             keel::Allocator *mr = nullptr);
-void symJordan(const numkit::Value &A, keel::usize nargout,
-               keel::MutArrayRef<numkit::Value> outs,
+void symJordan(keel::MutArrayRef<numkit::Value> outs,
+               const numkit::Value &A, keel::usize nargout,
                keel::Allocator *mr = nullptr);
 numkit::Value symExpm(keel::ArrayRef<numkit::Value> args,
                       keel::Allocator *mr = nullptr);

@@ -835,19 +835,9 @@ void symVpa_argcheck(keel::ArrayRef<Value> args)
     }
 }
 
-void symFactor_argcheck(keel::ArrayRef<Value> args)
-{
-    argcheck::checkNargin(args.size(), 1, 2, "factor");
-}
-
 void symCollect_argcheck(keel::ArrayRef<Value> args)
 {
     argcheck::checkNargin(args.size(), 1, 2, "collect");
-}
-
-void symCoeffs_argcheck(keel::ArrayRef<Value> args)
-{
-    argcheck::checkNargin(args.size(), 1, 2, "coeffs");
 }
 
 void symNumden_argcheck(const Value &v)
@@ -913,11 +903,6 @@ void symLaurent_argcheck(keel::ArrayRef<Value> args)
 void symMtaylor_argcheck(keel::ArrayRef<Value> args)
 {
     argcheck::checkNargin(args.size(), 2, 4, "mtaylor");
-}
-
-void symPade_argcheck(keel::ArrayRef<Value> args)
-{
-    argcheck::checkNargin(args.size(), 1, 5, "pade");
 }
 
 void symResidue_argcheck(keel::ArrayRef<Value> args)
@@ -1667,12 +1652,11 @@ numkit::Value symDouble(const numkit::Value &v,
 namespace {
 thread_local keel::i32 gCasDigits = 32;
 
-void symDigits_argcheck(keel::ArrayRef<numkit::Value> args)
+void symDigits_argcheck(const numkit::Value &d)
 {
-    argcheck::checkNargin(args.size(), 0, 1, "digits");
-    if (args.size() == 1) {
+    if (!d.isUnset()) {
         const keel::f64 v = argcheck::expectedPositiveInteger(
-            argcheck::expectedReal(args[0], 1, "d", "digits"), 1, "d", "digits");
+            argcheck::expectedReal(d, 1, "d", "digits"), 1, "d", "digits");
         if (v < 2.0) {
             argcheck::detail::fail(
                 "digits: input 1 (d) must be an integer >= 2.",
@@ -1682,16 +1666,14 @@ void symDigits_argcheck(keel::ArrayRef<numkit::Value> args)
 }
 } // anonymous namespace
 
-numkit::Value symDigits(keel::ArrayRef<numkit::Value> args,
-                        keel::usize nargout,
+numkit::Value symDigits(const numkit::Value &d,
                         keel::Allocator *mr)
 {
-    symDigits_argcheck(args);
+    symDigits_argcheck(d);
     mr = resolveMr(mr);
     const keel::i32 prev = gCasDigits;
-    if (args.size() == 1) {
-        gCasDigits = keel::as<keel::i32>(args[0].toScalar());
-        return (nargout >= 1) ? numkit::Value::scalar(keel::as<keel::f64>(prev), mr) : numkit::Value();
+    if (!d.isUnset()) {
+        gCasDigits = keel::as<keel::i32>(d.toScalar());
     }
     return numkit::Value::scalar(keel::as<keel::f64>(prev), mr);
 }
@@ -1819,27 +1801,26 @@ numkit::Value symExpand(const numkit::Value &v,
     return mapSymUnary(v, c, [&](Expr e) { return c.expand(e); }, mr, "expand");
 }
 
-void symFactor(keel::MutArrayRef<numkit::Value> outs,
-               keel::ArrayRef<numkit::Value> args, keel::usize nargout,
-               keel::Allocator *mr)
+void symFactor(const numkit::Value &fVal, const numkit::Value &varsVal,
+               keel::MutArrayRef<numkit::Value> outs, keel::Allocator *mr)
 {
-    symFactor_argcheck(args);
     mr = resolveMr(mr);
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
-    Expr f = toSymExpr(args[0], c, "factor");
+    Expr f = toSymExpr(fVal, c, "factor");
     keel::Array<Expr> vars;
-    if (args.size() >= 2) {
-        vars = toSymVector(args[1], c, "factor");
+    if (!varsVal.isUnset()) {
+        vars = toSymVector(varsVal, c, "factor");
     }
+    if (outs.empty()) return;
     FactorMultiResult res = factor_multi(c, f, vars);
     if (!res.is_proved()) {
         outs[0] = fromSymExpr(ctxPtr, f, mr);
-        if (nargout >= 2 && outs.size() >= 2)
+        if (outs.size() >= 2u)
             outs[1] = Value::scalar(1.0, mr);
         return;
     }
-    if (nargout <= 1) {
+    if (outs.size() <= 1u) {
         keel::Array<Expr> facList;
         if (res.content != Rational(keel::i64{1}) || res.factors.empty()) {
             facList.push_back(c.number(res.content));
@@ -1880,26 +1861,25 @@ numkit::Value symCollect(keel::ArrayRef<numkit::Value> args,
     return mapSymUnary(args[0], c, [&](Expr e) { return collect(c, e, var); }, mr, "collect");
 }
 
-void symCoeffs(keel::MutArrayRef<numkit::Value> outs,
-               keel::ArrayRef<numkit::Value> args, keel::usize nargout,
-               keel::Allocator *mr)
+void symCoeffs(const numkit::Value &pVal, const numkit::Value &varVal,
+               keel::MutArrayRef<numkit::Value> outs, keel::Allocator *mr)
 {
-    symCoeffs_argcheck(args);
     mr = resolveMr(mr);
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
-    Expr e = toSymExpr(args[0], c, "coeffs");
-    Expr var = (args.size() >= 2) ? toSymExpr(args[1], c, "coeffs")
-                                  : defaultSymVar(c, args[0]);
+    Expr e = toSymExpr(pVal, c, "coeffs");
+    Expr var = (!varVal.isUnset()) ? toSymExpr(varVal, c, "coeffs")
+                                   : defaultSymVar(c, pVal);
+    if (outs.empty()) return;
     PolyCoeffsResult res = coeffs(c, e, var);
     outs[0] = fromSymVector(ctxPtr, res.coefficients, /*column=*/false, mr);
-    if (nargout >= 2 && outs.size() >= 2) {
+    if (outs.size() >= 2u) {
         outs[1] = fromSymVector(ctxPtr, res.terms, /*column=*/false, mr);
     }
 }
 
-void symNumden(keel::MutArrayRef<numkit::Value> outs,
-               const numkit::Value &v, keel::usize nargout,
+void symNumden(const numkit::Value &v,
+               keel::MutArrayRef<numkit::Value> outs,
                keel::Allocator *mr)
 {
     symNumden_argcheck(v);
@@ -1907,6 +1887,7 @@ void symNumden(keel::MutArrayRef<numkit::Value> outs,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     SymMatrix M = toSymMatrix(v, c, "numden");
+    if (outs.empty()) return;
     SymMatrix N(M.rows(), M.cols(), c.zero());
     SymMatrix D(M.rows(), M.cols(), c.one());
     for (keel::usize r = 0; r < M.rows(); ++r) {
@@ -1917,7 +1898,7 @@ void symNumden(keel::MutArrayRef<numkit::Value> outs,
         }
     }
     outs[0] = fromSymMatrix(ctxPtr, N, mr);
-    if (nargout >= 2 && outs.size() >= 2) {
+    if (outs.size() >= 2u) {
         outs[1] = fromSymMatrix(ctxPtr, D, mr);
     }
 }
@@ -2643,20 +2624,26 @@ numkit::Value symMtaylor(keel::ArrayRef<numkit::Value> args,
     return fromSymExpr(ctxPtr, *out, mr);
 }
 
-void symPade(keel::MutArrayRef<numkit::Value> outs,
-             keel::ArrayRef<numkit::Value> args, keel::usize nargout,
+void symPade(const numkit::Value &fVal,
+             const numkit::Value &varVal,
+             const numkit::Value &x0Val,
+             const numkit::Value &orderM,
+             const numkit::Value &orderN,
+             keel::MutArrayRef<numkit::Value> outs,
              keel::Allocator *mr)
 {
-    symPade_argcheck(args);
     mr = resolveMr(mr);
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
-    Expr f = toSymExpr(args[0], c, "pade");
-    Expr var = (args.size() >= 2) ? toSymExpr(args[1], c, "pade") : defaultSymVar(c, args[0]);
-    Expr x0 = (args.size() >= 3) ? toSymExpr(args[2], c, "pade") : c.zero();
+    Expr f = toSymExpr(fVal, c, "pade");
+    Expr var = (!varVal.isUnset()) ? toSymExpr(varVal, c, "pade") : defaultSymVar(c, fVal);
+    Expr x0 = (!x0Val.isUnset()) ? toSymExpr(x0Val, c, "pade") : c.zero();
     keel::i32 m = 3, n = 3;
-    if (args.size() == 4) {
-        keel::Array<Expr> ord = toSymVector(args[3], c, "pade");
+    if (!orderN.isUnset()) {
+        m = keel::as<keel::i32>(orderM.toScalar());
+        n = keel::as<keel::i32>(orderN.toScalar());
+    } else if (!orderM.isUnset()) {
+        keel::Array<Expr> ord = toSymVector(orderM, c, "pade");
         if (ord.size() == 2) {
             keel::f64 md = 3.0, nd = 3.0;
             if (auto r0 = c.eval_f64(ord[0]); r0.is_ok()) md = *r0;
@@ -2664,23 +2651,21 @@ void symPade(keel::MutArrayRef<numkit::Value> outs,
             m = keel::as<keel::i32>(md);
             n = keel::as<keel::i32>(nd);
         } else {
-            m = keel::as<keel::i32>(args[3].toScalar());
+            m = keel::as<keel::i32>(orderM.toScalar());
             n = m;
         }
-    } else if (args.size() >= 5) {
-        m = keel::as<keel::i32>(args[3].toScalar());
-        n = keel::as<keel::i32>(args[4].toScalar());
     }
     PadeResult res = pade(c, f, var, x0, m, n);
     if (!res.is_proved()) {
         casFail("nk:pade:failed", keel::format("pade: could not construct Pade approximant ({})", res.reason));
     }
-    if (nargout == 2 && outs.size() >= 2) {
+    if (outs.empty()) return;
+    if (outs.size() == 2u) {
         outs[0] = fromSymExpr(ctxPtr, res.numerator, mr);
         outs[1] = fromSymExpr(ctxPtr, res.denominator, mr);
     } else {
         outs[0] = fromSymExpr(ctxPtr, res.value, mr);
-        if (nargout >= 3 && outs.size() >= 3) {
+        if (outs.size() >= 3u) {
             outs[1] = fromSymExpr(ctxPtr, res.numerator, mr);
             outs[2] = fromSymExpr(ctxPtr, res.denominator, mr);
         }
@@ -2769,8 +2754,8 @@ numkit::Value symEulerMaclaurin(keel::ArrayRef<numkit::Value> args,
     return fromSymExpr(ctxPtr, res->approximation, mr);
 }
 
-void symSolve(keel::MutArrayRef<numkit::Value> outs,
-              keel::ArrayRef<numkit::Value> args, keel::usize nargout,
+void symSolve(keel::ArrayRef<numkit::Value> args,
+              keel::MutArrayRef<numkit::Value> outs,
               keel::Allocator *mr)
 {
     symSolve_argcheck(args);
@@ -2906,7 +2891,8 @@ void symSolve(keel::MutArrayRef<numkit::Value> outs,
         tuples = keel::move(filtered);
     }
     const keel::usize k = vars.size();
-    if (nargout >= k && k > 1 && outs.size() >= k) {
+    if (outs.empty()) return;
+    if (k > 1u && outs.size() >= k) {
         for (keel::usize j = 0; j < k; ++j) {
             keel::Array<Expr> colVec;
             colVec.reserve(tuples.size());
@@ -4765,8 +4751,8 @@ numkit::Value symRank(const numkit::Value &A,
     return Value::scalar(keel::as<keel::f64>(rank(c, M)), mr);
 }
 
-void symRref(keel::MutArrayRef<numkit::Value> outs,
-             const numkit::Value &A, keel::usize nargout,
+void symRref(const numkit::Value &A,
+             keel::MutArrayRef<numkit::Value> outs,
              keel::Allocator *mr)
 {
     symMatrixAny_argcheck("rref", A);
@@ -4777,8 +4763,9 @@ void symRref(keel::MutArrayRef<numkit::Value> outs,
     auto rrefRes = rref(c, M);
     if (!rrefRes.is_ok())
         casFail("nk:rref:failed", "rref: symbolic row reduction failed");
+    if (outs.empty()) return;
     outs[0] = fromSymMatrix(ctxPtr, rrefRes->matrix, mr);
-    if (nargout >= 2 && outs.size() >= 2) {
+    if (outs.size() >= 2u) {
         const auto &pivots = rrefRes->pivot_cols;
         Value jb = Value::matrix(1, pivots.size(), ValueType::DOUBLE, mr);
         keel::f64 *jp = jb.doubleDataMut();
@@ -4831,8 +4818,8 @@ numkit::Value symLinsolve(const numkit::Value &A, const numkit::Value &B,
     return fromSymMatrix(ctxPtr, *X, mr);
 }
 
-void symLu(keel::MutArrayRef<numkit::Value> outs,
-           const numkit::Value &A, keel::usize nargout,
+void symLu(const numkit::Value &A,
+           keel::MutArrayRef<numkit::Value> outs,
            keel::Allocator *mr)
 {
     symMatrixAny_argcheck("lu", A);
@@ -4844,12 +4831,13 @@ void symLu(keel::MutArrayRef<numkit::Value> outs,
     if (!res.is_proved()) {
         casFail("nk:lu:failed", keel::format("lu: symbolic LU decomposition failed ({})", res.reason));
     }
-    if (nargout <= 2) {
+    if (outs.empty()) return;
+    if (outs.size() <= 2u) {
         auto pl = res.p.transpose().mul(c, res.l);
         if (!pl.is_ok())
             casFail("nk:lu:failed", "lu: matrix multiplication failed");
         outs[0] = fromSymMatrix(ctxPtr, *pl, mr);
-        if (nargout >= 2 && outs.size() >= 2)
+        if (outs.size() >= 2u)
             outs[1] = fromSymMatrix(ctxPtr, res.u, mr);
     } else {
         outs[0] = fromSymMatrix(ctxPtr, res.l, mr);
@@ -4858,8 +4846,8 @@ void symLu(keel::MutArrayRef<numkit::Value> outs,
     }
 }
 
-void symQr(keel::MutArrayRef<numkit::Value> outs,
-           const numkit::Value &A, keel::usize nargout,
+void symQr(const numkit::Value &A,
+           keel::MutArrayRef<numkit::Value> outs,
            keel::Allocator *mr)
 {
     symMatrixAny_argcheck("qr", A);
@@ -4871,13 +4859,14 @@ void symQr(keel::MutArrayRef<numkit::Value> outs,
     if (!res.is_proved()) {
         casFail("nk:qr:failed", keel::format("qr: symbolic QR decomposition failed ({})", res.reason));
     }
+    if (outs.empty()) return;
     outs[0] = fromSymMatrix(ctxPtr, res.q, mr);
-    if (nargout >= 2 && outs.size() >= 2)
+    if (outs.size() >= 2u)
         outs[1] = fromSymMatrix(ctxPtr, res.r, mr);
 }
 
-void symEig(keel::MutArrayRef<numkit::Value> outs,
-            const numkit::Value &A, keel::usize nargout,
+void symEig(const numkit::Value &A,
+            keel::MutArrayRef<numkit::Value> outs,
             keel::Allocator *mr)
 {
     symMatrixSquare_argcheck("eig", A);
@@ -4885,7 +4874,8 @@ void symEig(keel::MutArrayRef<numkit::Value> outs,
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     SymMatrix M = toSymMatrix(A, c, "eig");
-    if (nargout <= 1) {
+    if (outs.empty()) return;
+    if (outs.size() <= 1u) {
         keel::Array<Expr> vals = eigenvalues(c, M);
         outs[0] = fromSymVector(ctxPtr, vals, /*column=*/true, mr);
         return;
@@ -4915,8 +4905,8 @@ void symEig(keel::MutArrayRef<numkit::Value> outs,
         outs[1] = fromSymMatrix(ctxPtr, D, mr);
 }
 
-void symJordan(keel::MutArrayRef<numkit::Value> outs,
-               const numkit::Value &A, keel::usize nargout,
+void symJordan(const numkit::Value &A,
+               keel::MutArrayRef<numkit::Value> outs,
                keel::Allocator *mr)
 {
     symMatrixSquare_argcheck("jordan", A);
@@ -4928,12 +4918,13 @@ void symJordan(keel::MutArrayRef<numkit::Value> outs,
     if (!res.is_proved()) {
         casFail("nk:jordan:failed", keel::format("jordan: Jordan canonical form failed ({})", res.reason));
     }
-    if (nargout <= 1) {
+    if (outs.empty()) return;
+    if (outs.size() <= 1u) {
         outs[0] = fromSymMatrix(ctxPtr, res.j, mr);
     } else {
         outs[0] = fromSymMatrix(ctxPtr, res.p, mr);
         outs[1] = fromSymMatrix(ctxPtr, res.j, mr);
-        if (nargout >= 3 && outs.size() >= 3)
+        if (outs.size() >= 3u)
             outs[2] = fromSymMatrix(ctxPtr, res.p_inv, mr);
     }
 }
@@ -5723,6 +5714,11 @@ numkit::BuiltinClass makeSymBuiltinClass()
         return all;
     };
 
+    auto sliceOuts = [](keel::MutArrayRef<Value> outs, keel::usize nargout) noexcept {
+        const keel::usize want = (nargout == 0u) ? 1u : nargout;
+        return keel::MutArrayRef<Value>(outs.data(), keel::min(want, outs.size()));
+    };
+
     cls.methods.put(keel::String::from("double"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         outs[0] = symDouble(self, ctx.engine ? ctx.engine->allocator() : nullptr);
     });
@@ -5757,20 +5753,20 @@ numkit::BuiltinClass makeSymBuiltinClass()
     cls.methods.put(keel::String::from("expand"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         outs[0] = symExpand(self, ctx.engine ? ctx.engine->allocator() : nullptr);
     });
-    cls.methods.put(keel::String::from("factor"), [prependSelf](Value &self, keel::ArrayRef<Value> rest, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        auto all = prependSelf(self, rest);
-        symFactor(outs, all, nargout, ctx.engine ? ctx.engine->allocator() : nullptr);
+    cls.methods.put(keel::String::from("factor"), [sliceOuts](Value &self, keel::ArrayRef<Value> rest, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        argcheck::checkNargin(rest.size() + 1u, 1u, 2u, "factor");
+        symFactor(self, (rest.size() >= 1u) ? rest[0] : Value(), sliceOuts(outs, nargout), ctx.engine ? ctx.engine->allocator() : nullptr);
     });
     cls.methods.put(keel::String::from("collect"), [prependSelf](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         auto all = prependSelf(self, rest);
         outs[0] = symCollect(all, ctx.engine ? ctx.engine->allocator() : nullptr);
     });
-    cls.methods.put(keel::String::from("coeffs"), [prependSelf](Value &self, keel::ArrayRef<Value> rest, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        auto all = prependSelf(self, rest);
-        symCoeffs(outs, all, nargout, ctx.engine ? ctx.engine->allocator() : nullptr);
+    cls.methods.put(keel::String::from("coeffs"), [sliceOuts](Value &self, keel::ArrayRef<Value> rest, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        argcheck::checkNargin(rest.size() + 1u, 1u, 2u, "coeffs");
+        symCoeffs(self, (rest.size() >= 1u) ? rest[0] : Value(), sliceOuts(outs, nargout), ctx.engine ? ctx.engine->allocator() : nullptr);
     });
-    cls.methods.put(keel::String::from("numden"), [](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        symNumden(outs, self, nargout, ctx.engine ? ctx.engine->allocator() : nullptr);
+    cls.methods.put(keel::String::from("numden"), [sliceOuts](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        symNumden(self, sliceOuts(outs, nargout), ctx.engine ? ctx.engine->allocator() : nullptr);
     });
     cls.methods.put(keel::String::from("partfrac"), [prependSelf](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         auto all = prependSelf(self, rest);
@@ -5812,9 +5808,15 @@ numkit::BuiltinClass makeSymBuiltinClass()
         auto all = prependSelf(self, rest);
         outs[0] = symMtaylor(all, ctx.engine ? ctx.engine->allocator() : nullptr);
     });
-    cls.methods.put(keel::String::from("pade"), [prependSelf](Value &self, keel::ArrayRef<Value> rest, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        auto all = prependSelf(self, rest);
-        symPade(outs, all, nargout, ctx.engine ? ctx.engine->allocator() : nullptr);
+    cls.methods.put(keel::String::from("pade"), [sliceOuts](Value &self, keel::ArrayRef<Value> rest, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        argcheck::checkNargin(rest.size() + 1u, 1u, 5u, "pade");
+        symPade(self,
+                (rest.size() >= 1u) ? rest[0] : Value(),
+                (rest.size() >= 2u) ? rest[1] : Value(),
+                (rest.size() >= 3u) ? rest[2] : Value(),
+                (rest.size() >= 4u) ? rest[3] : Value(),
+                sliceOuts(outs, nargout),
+                ctx.engine ? ctx.engine->allocator() : nullptr);
     });
     cls.methods.put(keel::String::from("residue"), [prependSelf](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         auto all = prependSelf(self, rest);
@@ -5824,9 +5826,9 @@ numkit::BuiltinClass makeSymBuiltinClass()
         auto all = prependSelf(self, rest);
         outs[0] = symSymsum(all, ctx.engine ? ctx.engine->allocator() : nullptr);
     });
-    cls.methods.put(keel::String::from("solve"), [prependSelf](Value &self, keel::ArrayRef<Value> rest, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+    cls.methods.put(keel::String::from("solve"), [prependSelf, sliceOuts](Value &self, keel::ArrayRef<Value> rest, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         auto all = prependSelf(self, rest);
-        symSolve(outs, all, nargout, ctx.engine ? ctx.engine->allocator() : nullptr);
+        symSolve(all, sliceOuts(outs, nargout), ctx.engine ? ctx.engine->allocator() : nullptr);
     });
     cls.methods.put(keel::String::from("dsolve"), [prependSelf](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         auto all = prependSelf(self, rest);
@@ -5877,8 +5879,8 @@ numkit::BuiltinClass makeSymBuiltinClass()
     cls.methods.put(keel::String::from("rank"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         outs[0] = symRank(self, ctx.engine ? ctx.engine->allocator() : nullptr);
     });
-    cls.methods.put(keel::String::from("rref"), [](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        symRref(outs, self, nargout, ctx.engine ? ctx.engine->allocator() : nullptr);
+    cls.methods.put(keel::String::from("rref"), [sliceOuts](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        symRref(self, sliceOuts(outs, nargout), ctx.engine ? ctx.engine->allocator() : nullptr);
     });
     auto nullMethod = [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         outs[0] = symNull(self, ctx.engine ? ctx.engine->allocator() : nullptr);
@@ -5889,17 +5891,17 @@ numkit::BuiltinClass makeSymBuiltinClass()
         argcheck::checkNargin(rest.size() + 1, 2, 2, "linsolve");
         outs[0] = symLinsolve(self, rest[0], ctx.engine ? ctx.engine->allocator() : nullptr);
     });
-    cls.methods.put(keel::String::from("lu"), [](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        symLu(outs, self, nargout, ctx.engine ? ctx.engine->allocator() : nullptr);
+    cls.methods.put(keel::String::from("lu"), [sliceOuts](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        symLu(self, sliceOuts(outs, nargout), ctx.engine ? ctx.engine->allocator() : nullptr);
     });
-    cls.methods.put(keel::String::from("qr"), [](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        symQr(outs, self, nargout, ctx.engine ? ctx.engine->allocator() : nullptr);
+    cls.methods.put(keel::String::from("qr"), [sliceOuts](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        symQr(self, sliceOuts(outs, nargout), ctx.engine ? ctx.engine->allocator() : nullptr);
     });
-    cls.methods.put(keel::String::from("eig"), [](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        symEig(outs, self, nargout, ctx.engine ? ctx.engine->allocator() : nullptr);
+    cls.methods.put(keel::String::from("eig"), [sliceOuts](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        symEig(self, sliceOuts(outs, nargout), ctx.engine ? ctx.engine->allocator() : nullptr);
     });
-    cls.methods.put(keel::String::from("jordan"), [](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        symJordan(outs, self, nargout, ctx.engine ? ctx.engine->allocator() : nullptr);
+    cls.methods.put(keel::String::from("jordan"), [sliceOuts](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        symJordan(self, sliceOuts(outs, nargout), ctx.engine ? ctx.engine->allocator() : nullptr);
     });
     cls.methods.put(keel::String::from("expm"), [prependSelf](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         auto all = prependSelf(self, rest);

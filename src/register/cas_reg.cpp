@@ -17,6 +17,12 @@ inline keel::Allocator *mrOf(const CallContext &ctx) noexcept
     return ctx.engine ? ctx.engine->allocator() : nullptr;
 }
 
+inline keel::MutArrayRef<Value> sliceOuts(keel::MutArrayRef<Value> outs, keel::usize nargout) noexcept
+{
+    const keel::usize want = (nargout == 0u) ? 1u : nargout;
+    return keel::MutArrayRef<Value>(outs.data(), keel::min(want, outs.size()));
+}
+
 void sym_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 0, 2, "sym");
@@ -117,7 +123,8 @@ void vpa_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArray
 void digits_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 0, 1, "digits");
-    outs[0] = symDigits(args, nargout, mrOf(ctx));
+    Value prev = symDigits(args.empty() ? Value() : args[0], mrOf(ctx));
+    outs[0] = (args.size() == 1u && nargout == 0u) ? Value() : keel::move(prev);
 }
 
 void poly2sym_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArrayRef<Value> outs, CallContext &ctx)
@@ -153,7 +160,7 @@ void expand_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutAr
 void factor_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 1, 2, "factor");
-    symFactor(outs, args, nargout, mrOf(ctx));
+    symFactor(args[0], (args.size() >= 2u) ? args[1] : Value(), sliceOuts(outs, nargout), mrOf(ctx));
 }
 
 void collect_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArrayRef<Value> outs, CallContext &ctx)
@@ -165,13 +172,13 @@ void collect_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutA
 void coeffs_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 1, 2, "coeffs");
-    symCoeffs(outs, args, nargout, mrOf(ctx));
+    symCoeffs(args[0], (args.size() >= 2u) ? args[1] : Value(), sliceOuts(outs, nargout), mrOf(ctx));
 }
 
 void numden_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 1, 1, "numden");
-    symNumden(outs, args[0], nargout, mrOf(ctx));
+    symNumden(args[0], sliceOuts(outs, nargout), mrOf(ctx));
 }
 
 void partfrac_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArrayRef<Value> outs, CallContext &ctx)
@@ -219,7 +226,11 @@ void mtaylor_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutA
 void pade_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 3, 5, "pade");
-    symPade(outs, args, nargout, mrOf(ctx));
+    symPade(args[0], args[1], args[2],
+            (args.size() >= 4u) ? args[3] : Value(),
+            (args.size() >= 5u) ? args[4] : Value(),
+            sliceOuts(outs, nargout),
+            mrOf(ctx));
 }
 
 void symsum_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArrayRef<Value> outs, CallContext &ctx)
@@ -243,7 +254,7 @@ void eulermaclaurin_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, kee
 void solve_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 1, 64, "solve");
-    symSolve(outs, args, nargout, mrOf(ctx));
+    symSolve(args, sliceOuts(outs, nargout), mrOf(ctx));
 }
 
 void groebner_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArrayRef<Value> outs, CallContext &ctx)
@@ -369,7 +380,7 @@ void adjugate_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::Mut
 void jordan_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 1, 1, "jordan");
-    symJordan(outs, args[0], nargout, mrOf(ctx));
+    symJordan(args[0], sliceOuts(outs, nargout), mrOf(ctx));
 }
 
 void jacobian_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArrayRef<Value> outs, CallContext &ctx)

@@ -25,9 +25,6 @@ if(TARGET numkit AND TARGET numkit_cas)
         numkit
         GTest::gtest_main
     )
-    if(TARGET hwy AND TARGET hwy_contrib)
-        target_link_libraries(numkit_cas_test PRIVATE hwy hwy_contrib)
-    endif()
     if(MSVC)
         target_compile_options(numkit_cas_test PRIVATE /W3 /MP /bigobj)
     endif()

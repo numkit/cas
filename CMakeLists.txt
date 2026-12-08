@@ -82,7 +82,7 @@ if(NOT TARGET stem::cas)
     FetchContent_Declare(
         stem_cas
         GIT_REPOSITORY https://github.com/stemcpp/cas.git
-        GIT_TAG        23b774082ebb4209aaf93d3bee84b431339c458e
+        GIT_TAG        c6ac792cfcc8dad081d641c24ac840a10053bf0d
     )
     FetchContent_MakeAvailable(stem_cas)
 endif()

@@ -54,21 +54,18 @@ struct SymPayload : public NativePayload
 }
 
 template <typename Fn>
-inline void eachIdx(keel::usize n, Fn &&fn, keel::Allocator *scratch = nullptr)
+inline void eachIdx(keel::usize n, Fn &&fn)
 {
-    if (n == 0u)
-        return;
-    keel::Array<keel::usize> ids(n, scratch);
-    keel::iota(ids.as_mut_ref(), keel::usize{0});
-    keel::for_each(ids.as_ref(), keel::forward<Fn>(fn));
+    for (keel::usize i = 0u; i < n; ++i)
+        fn(i);
 }
 
 template <typename Fn>
-inline void eachGridColMajor(keel::usize rows, keel::usize cols, Fn &&fn, keel::Allocator *scratch = nullptr)
+inline void eachGridColMajor(keel::usize rows, keel::usize cols, Fn &&fn)
 {
     eachIdx(rows * cols, [rows, &fn](keel::usize k) {
         fn(k % rows, k / rows, k);
-    }, scratch);
+    });
 }
 
 [[nodiscard]] inline keel::Array<Value> packArgs1(const Value &a0, keel::ArrayRef<Value> opts)
@@ -76,7 +73,8 @@ inline void eachGridColMajor(keel::usize rows, keel::usize cols, Fn &&fn, keel::
     keel::Array<Value> all;
     all.reserve(1u + opts.size());
     all.push_back(a0);
-    eachIdx(opts.size(), [&](keel::usize i) { all.push_back(opts[i]); });
+    for (const Value &v : opts)
+        all.push_back(v);
     return all;
 }
 

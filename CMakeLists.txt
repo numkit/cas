@@ -57,6 +57,13 @@ if(NOT TARGET keel::bignum)
     FetchContent_MakeAvailable(keel_bignum)
 endif()
 
+if(NOT TARGET numkit_value_c AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../value/src/c_api.cpp")
+    add_library(numkit_value_c SHARED "${CMAKE_CURRENT_SOURCE_DIR}/../value/src/c_api.cpp")
+    add_library(numkit::value_c ALIAS numkit_value_c)
+    target_compile_definitions(numkit_value_c PRIVATE NUMKIT_VALUE_C_BUILD=1)
+    target_link_libraries(numkit_value_c PUBLIC numkit_value)
+endif()
+
 if(NOT TARGET stem::cas)
     find_package(stem_cas QUIET CONFIG)
     if(TARGET stem::stem_cas AND NOT TARGET stem::cas)
@@ -75,7 +82,7 @@ if(NOT TARGET stem::cas)
     FetchContent_Declare(
         stem_cas
         GIT_REPOSITORY https://github.com/stemcpp/cas.git
-        GIT_TAG        68d4e4e90fb957deba6d75d1d8326c1c39378305
+        GIT_TAG        23b774082ebb4209aaf93d3bee84b431339c458e
     )
     FetchContent_MakeAvailable(stem_cas)
 endif()

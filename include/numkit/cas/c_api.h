@@ -5,7 +5,7 @@
  * Supports both:
  *   1. Pre-resolved O(1) dispatch (`numkit_cas_resolve` + `numkit_cas_invoke`)
  *      with zero string hashing on the hot path.
- *   2. Dynamic name/method dispatch (`numkit_cas_call`) for MATLAB overloads,
+ *   2. Dynamic name/method dispatch (`numkit_cas_call`) for dynamic overloads,
  *      Name-Value pairs, and toolbox object methods.
  */
 #ifndef NUMKIT_CAS_C_API_H
@@ -42,7 +42,7 @@ NUMKIT_CAS_API numkit_cas_ctx *numkit_cas_ctx_create(numkit_error *err);
 /* Destroy `cas` toolbox context and release its resources. */
 NUMKIT_CAS_API void numkit_cas_ctx_destroy(numkit_cas_ctx *ctx);
 
-/* Seed the `cas` context's random number stream (MATLAB `rng(seed)` semantics). */
+/* Seed the `cas` context's random number stream (deterministic RNG seed semantics). */
 NUMKIT_CAS_API void numkit_cas_seed_rng(numkit_cas_ctx *ctx, uint64_t seed);
 
 /* Return 1 if function `name` is registered in `cas`, 0 otherwise. */

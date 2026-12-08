@@ -1,12 +1,12 @@
-// include/numkit/cas/parse_expr.hpp — throwing parseExpr adapter over stem::cas::parse_expr.
+// apps/cli_parse.hpp — local throwing parseExpr adapter for standalone CLI and corpus runner.
 #pragma once
 
-#include <stem/cas/core/parser.h>
 #include <keel/core.h>
 #include <keel/exception.h>
 #include <keel/string.h>
+#include <stem/cas/core/parser.h>
 
-namespace numkit::cas {
+namespace nkcli {
 
 class ParseError : public keel::Exception {
 public:
@@ -14,13 +14,13 @@ public:
         : keel::Exception(msg, keel::Error{keel::ErrorCode::InvalidData, 0}), pos_(pos)
     {
     }
-    keel::usize pos() const { return pos_; }
+    [[nodiscard]] keel::usize pos() const noexcept { return pos_; }
 
 private:
     keel::usize pos_;
 };
 
-inline stem::cas::Expr parseExpr(stem::cas::Ctx &c, keel::StringRef src)
+[[nodiscard]] inline stem::cas::Expr parseExpr(stem::cas::Ctx &c, keel::StringRef src)
 {
     auto res = stem::cas::parse_expr(c, src);
     if (!res.is_ok()) {
@@ -29,4 +29,4 @@ inline stem::cas::Expr parseExpr(stem::cas::Ctx &c, keel::StringRef src)
     return *res;
 }
 
-} // namespace numkit::cas
+} // namespace nkcli

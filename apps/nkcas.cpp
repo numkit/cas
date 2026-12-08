@@ -1,4 +1,4 @@
-// apps/nkcas.cpp — standalone CLI over the numkit-cas core.
+// apps/nkcas.cpp â€” standalone CLI over the numkit-cas core.
 //
 //   nkcas integrate "1/(x^3+2)" x
 //   nkcas diff "x^2*sin(x)" x
@@ -6,8 +6,8 @@
 //   nkcas            (reads "<command> <expr> <var>" lines from stdin)
 //
 // Exit codes: 0 success (proved / printed), 1 usage or parse error,
-// 2 honest Unevaluated — corpus runs can count the difference.
-//   nkcas corpus <file>   — §7 corpus run: id<TAB>var<TAB>expr lines,
+// 2 honest Unevaluated â€” corpus runs can count the difference.
+//   nkcas corpus <file>   â€” Â§7 corpus run: id<TAB>var<TAB>expr lines,
 //                           prints per-task outcomes and the summary
 //                           (pass rate, verification rate, median/p95).
 #include <keel/array.h>
@@ -15,7 +15,6 @@
 #include <keel/format.h>
 #include <keel/fs.h>
 #include <keel/string.h>
-#include <numkit/cas/parse_expr.hpp>
 #include <stem/cas/core/series.h>
 #include <stem/cas/core/simplify.h>
 #include <stem/cas/core/symsolve.h>
@@ -27,6 +26,7 @@
 #include <stem/cas/transform/laplace.h>
 #include <stem/cas/transform/ztrans.h>
 
+#include "cli_parse.hpp"
 #include "corpus_runner.hpp"
 
 #include <cstdio>
@@ -156,10 +156,10 @@ int runSubs(keel::StringRef exprSrc, keel::StringRef fromSrc,
     stem::cas::Ctx ctx;
     stem::cas::Expr f, from, to;
     try {
-        f = numkit::cas::parseExpr(ctx, exprSrc);
-        from = numkit::cas::parseExpr(ctx, fromSrc);
-        to = numkit::cas::parseExpr(ctx, toSrc);
-    } catch (const numkit::cas::ParseError &e) {
+        f = nkcli::parseExpr(ctx, exprSrc);
+        from = nkcli::parseExpr(ctx, fromSrc);
+        to = nkcli::parseExpr(ctx, toSrc);
+    } catch (const nkcli::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
@@ -173,8 +173,8 @@ int runEval(keel::StringRef exprSrc, keel::StringRef varName,
     stem::cas::Ctx ctx;
     stem::cas::Expr f;
     try {
-        f = numkit::cas::parseExpr(ctx, exprSrc);
-    } catch (const numkit::cas::ParseError &e) {
+        f = nkcli::parseExpr(ctx, exprSrc);
+    } catch (const nkcli::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
@@ -182,8 +182,8 @@ int runEval(keel::StringRef exprSrc, keel::StringRef varName,
     if (!varName.empty()) {
         stem::cas::Expr valExpr;
         try {
-            valExpr = numkit::cas::parseExpr(ctx, valSrc);
-        } catch (const numkit::cas::ParseError &e) {
+            valExpr = nkcli::parseExpr(ctx, valSrc);
+        } catch (const nkcli::ParseError &e) {
             keel::println("parse error at offset {}: {}", e.pos(), e.what());
             return 1;
         }
@@ -209,9 +209,9 @@ int runTaylor(keel::StringRef exprSrc, keel::StringRef varName,
     stem::cas::Ctx ctx;
     stem::cas::Expr f, x0;
     try {
-        f = numkit::cas::parseExpr(ctx, exprSrc);
-        x0 = x0Src.empty() ? ctx.zero() : numkit::cas::parseExpr(ctx, x0Src);
-    } catch (const numkit::cas::ParseError &e) {
+        f = nkcli::parseExpr(ctx, exprSrc);
+        x0 = x0Src.empty() ? ctx.zero() : nkcli::parseExpr(ctx, x0Src);
+    } catch (const nkcli::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
@@ -231,9 +231,9 @@ int runLimit(keel::StringRef exprSrc, keel::StringRef varName,
     stem::cas::Ctx ctx;
     stem::cas::Expr f, x0;
     try {
-        f = numkit::cas::parseExpr(ctx, exprSrc);
-        x0 = x0Src.empty() ? ctx.zero() : numkit::cas::parseExpr(ctx, x0Src);
-    } catch (const numkit::cas::ParseError &e) {
+        f = nkcli::parseExpr(ctx, exprSrc);
+        x0 = x0Src.empty() ? ctx.zero() : nkcli::parseExpr(ctx, x0Src);
+    } catch (const nkcli::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
@@ -257,9 +257,9 @@ int runResidue(keel::StringRef exprSrc, keel::StringRef varName,
     stem::cas::Ctx ctx;
     stem::cas::Expr f, z0;
     try {
-        f = numkit::cas::parseExpr(ctx, exprSrc);
-        z0 = z0Src.empty() ? ctx.zero() : numkit::cas::parseExpr(ctx, z0Src);
-    } catch (const numkit::cas::ParseError &e) {
+        f = nkcli::parseExpr(ctx, exprSrc);
+        z0 = z0Src.empty() ? ctx.zero() : nkcli::parseExpr(ctx, z0Src);
+    } catch (const nkcli::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
@@ -279,10 +279,10 @@ int runDefInt(keel::StringRef exprSrc, keel::StringRef varName,
     stem::cas::Ctx ctx;
     stem::cas::Expr f, a, b;
     try {
-        f = numkit::cas::parseExpr(ctx, exprSrc);
-        a = numkit::cas::parseExpr(ctx, aSrc);
-        b = numkit::cas::parseExpr(ctx, bSrc);
-    } catch (const numkit::cas::ParseError &e) {
+        f = nkcli::parseExpr(ctx, exprSrc);
+        a = nkcli::parseExpr(ctx, aSrc);
+        b = nkcli::parseExpr(ctx, bSrc);
+    } catch (const nkcli::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
@@ -308,10 +308,10 @@ int runSymSum(keel::StringRef exprSrc, keel::StringRef varName,
     stem::cas::Ctx ctx;
     stem::cas::Expr f, a, b;
     try {
-        f = numkit::cas::parseExpr(ctx, exprSrc);
-        a = numkit::cas::parseExpr(ctx, aSrc);
-        b = numkit::cas::parseExpr(ctx, bSrc);
-    } catch (const numkit::cas::ParseError &e) {
+        f = nkcli::parseExpr(ctx, exprSrc);
+        a = nkcli::parseExpr(ctx, aSrc);
+        b = nkcli::parseExpr(ctx, bSrc);
+    } catch (const nkcli::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
@@ -337,9 +337,9 @@ int runPade(keel::StringRef exprSrc, keel::StringRef varName,
     stem::cas::Ctx ctx;
     stem::cas::Expr f, x0;
     try {
-        f = numkit::cas::parseExpr(ctx, exprSrc);
-        x0 = x0Src.empty() ? ctx.zero() : numkit::cas::parseExpr(ctx, x0Src);
-    } catch (const numkit::cas::ParseError &e) {
+        f = nkcli::parseExpr(ctx, exprSrc);
+        x0 = x0Src.empty() ? ctx.zero() : nkcli::parseExpr(ctx, x0Src);
+    } catch (const nkcli::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
@@ -361,8 +361,8 @@ int runLaplace(keel::StringRef exprSrc, keel::StringRef inVarName,
     stem::cas::Ctx ctx;
     stem::cas::Expr f;
     try {
-        f = numkit::cas::parseExpr(ctx, exprSrc);
-    } catch (const numkit::cas::ParseError &e) {
+        f = nkcli::parseExpr(ctx, exprSrc);
+    } catch (const nkcli::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
@@ -386,8 +386,8 @@ int runZTrans(keel::StringRef exprSrc, keel::StringRef inVarName,
     stem::cas::Ctx ctx;
     stem::cas::Expr f;
     try {
-        f = numkit::cas::parseExpr(ctx, exprSrc);
-    } catch (const numkit::cas::ParseError &e) {
+        f = nkcli::parseExpr(ctx, exprSrc);
+    } catch (const nkcli::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
@@ -411,8 +411,8 @@ int runFourier(keel::StringRef exprSrc, keel::StringRef inVarName,
     stem::cas::Ctx ctx;
     stem::cas::Expr f;
     try {
-        f = numkit::cas::parseExpr(ctx, exprSrc);
-    } catch (const numkit::cas::ParseError &e) {
+        f = nkcli::parseExpr(ctx, exprSrc);
+    } catch (const nkcli::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }
@@ -478,8 +478,8 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
     stem::cas::Ctx ctx;
     stem::cas::Expr f;
     try {
-        f = numkit::cas::parseExpr(ctx, exprSrc);
-    } catch (const numkit::cas::ParseError &e) {
+        f = nkcli::parseExpr(ctx, exprSrc);
+    } catch (const nkcli::ParseError &e) {
         keel::println("parse error at offset {}: {}", e.pos(), e.what());
         return 1;
     }

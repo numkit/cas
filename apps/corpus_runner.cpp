@@ -1,15 +1,13 @@
 // apps/corpus_runner.cpp — corpus machinery implementation.
 #include <keel/algo.h>
 #include <keel/core.h>
+#include <keel/math.h>
 #include <keel/time.h>
 #include "corpus_runner.hpp"
 
-#include <numkit/cas/parse_expr.hpp>
+#include "cli_parse.hpp"
 #include <stem/cas/integrate/ratint.h>
 #include <stem/cas/rubi/rules.h>
-
-#include <algorithm>
-#include <cmath>
 
 namespace nkcorpus {
 namespace {
@@ -109,8 +107,8 @@ keel::u64 percentileOf(keel::ArrayRef<keel::u64> valsIn, double p)
     keel::sort(vals);
     // nearest-rank: the ceil(p*n)-th smallest
     const keel::usize rank = static_cast<keel::usize>(
-        std::ceil(p * static_cast<double>(vals.size())));
-    return vals[std::min(rank, vals.size()) - 1];
+        keel::ceil(p * static_cast<double>(vals.size())));
+    return vals[keel::min(rank, vals.size()) - 1];
 }
 
 TaskOutcome runTask(const CorpusTask &t)
@@ -120,7 +118,7 @@ TaskOutcome runTask(const CorpusTask &t)
     stem::cas::Ctx ctx;
     const keel::u64 startNs = keel::monotonic_ns();
     try {
-        const stem::cas::Expr f = numkit::cas::parseExpr(ctx, t.expr);
+        const stem::cas::Expr f = nkcli::parseExpr(ctx, t.expr);
         const stem::cas::Expr var = ctx.symbol(t.var);
         bool proved = false;
         stem::cas::Expr F;
@@ -157,7 +155,7 @@ TaskOutcome runTask(const CorpusTask &t)
             o.answerLeaves = ctx.leaf_count(F);
             if (!t.ref.empty()) {
                 const stem::cas::Expr refExpr =
-                    numkit::cas::parseExpr(ctx, t.ref);
+                    nkcli::parseExpr(ctx, t.ref);
                 o.refLeaves = ctx.leaf_count(refExpr);
                 if (o.refLeaves > 0) {
                     o.leafRatio = static_cast<double>(o.answerLeaves) /
@@ -168,7 +166,7 @@ TaskOutcome runTask(const CorpusTask &t)
             o.status = TaskStatus::Unevaluated;
             o.detail = reason.empty() ? keel::String::from("declined") : keel::move(reason);
         }
-    } catch (const numkit::cas::ParseError &e) {
+    } catch (const nkcli::ParseError &e) {
         const keel::u64 stopNs = keel::monotonic_ns();
         o.micros = (stopNs >= startNs) ? (stopNs - startNs) / 1000ULL : 0ULL;
         o.status = TaskStatus::ParseError;

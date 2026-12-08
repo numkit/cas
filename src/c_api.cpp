@@ -1,13 +1,9 @@
-// src/c_api.cpp
-//
-// Self-contained C-ABI implementation for `numkit/cas`.
-#include <keel/array.h>
-#include <keel/memory.h>
+// src/c_api.cpp — Self-contained C-ABI implementation for numkit/cas.
 #include <keel/core.h>
+#include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/string.h>
+#include <numkit/cas.hpp>
 #include <numkit/cas/c_api.h>
-#include <numkit/cas/library.hpp>
 #include <numkit/sys/lite_context.hpp>
 #include <numkit/value/c_api_bridge.hpp>
 
@@ -18,7 +14,7 @@ struct numkit_cas_ctx_s {
 
     numkit_cas_ctx_s() : ctx(nullptr)
     {
-        numkit::CasLibrary::install(ctx);
+        numkit::cas::install(ctx);
     }
 };
 
@@ -28,70 +24,14 @@ constexpr const char *kToolboxNs = "cas";
 
 template <typename InvokeFn>
 int runDispatch(const numkit_val *const *args,
-                keel::usize nargs,
-                keel::usize nargout,
+                size_t nargs,
+                size_t nargout,
                 numkit_val **outs,
                 numkit_error *err,
                 InvokeFn &&doInvoke) noexcept
 {
-    using numkit::Value;
-    using numkit::c_abi::boxValue;
-    using numkit::c_abi::clearError;
-    using numkit::c_abi::setError;
-    using numkit::c_abi::unboxValue;
-
-    clearError(err);
-    try {
-        if (nargout > 0 && !outs) {
-            setError(err, 1, "outs array must be non-null when nargout > 0");
-            return 1;
-        }
-        for (keel::usize i = 0; i < nargout; ++i) {
-            outs[i] = nullptr;
-        }
-
-        Value inStack[8];
-        keel::Array<Value> inHeap;
-        Value *inPtr = inStack;
-        if (nargs > 8) {
-            inHeap.resize(nargs);
-            inPtr = inHeap.data();
-        }
-        for (keel::usize i = 0; i < nargs; ++i) {
-            inPtr[i] = args && args[i] ? unboxValue(args[i]) : Value::Empty;
-        }
-
-        keel::usize outSlots = nargout == 0 ? 1 : nargout;
-        Value outStack[4];
-        keel::Array<Value> outHeap;
-        Value *outPtr = outStack;
-        if (outSlots > 4) {
-            outHeap.resize(outSlots);
-            outPtr = outHeap.data();
-        }
-
-        doInvoke(keel::ArrayRef<Value>(inPtr, nargs), nargout, keel::MutArrayRef<Value>(outPtr, outSlots));
-
-        keel::usize boxed = 0;
-        try {
-            for (; boxed < nargout; ++boxed) {
-                outs[boxed] = boxValue(keel::move(outPtr[boxed]));
-            }
-        } catch (...) {
-            for (keel::usize j = 0; j < boxed; ++j) {
-                numkit_val_release(outs[j]);
-                outs[j] = nullptr;
-            }
-            throw;
-        }
-        return 0;
-    } catch (const std::exception &ex) {
-        setError(err, 1, ex.what());
-        return 1;
-    } catch (...) {
-        setError(err, 1, "Unknown C++ exception in numkit_cas");
-        return 1;
-    }
+    return numkit::c_abi::runDispatch(args, nargs, nargout, outs, err, "numkit_cas",
+                                      keel::forward<InvokeFn>(doInvoke));
 }
 
 } // namespace
@@ -117,7 +57,7 @@ void numkit_cas_ctx_destroy(numkit_cas_ctx *ctx)
     delete ctx;
 }
 
-void numkit_cas_seed_rng(numkit_cas_ctx *ctx, keel::u64 seed)
+void numkit_cas_seed_rng(numkit_cas_ctx *ctx, uint64_t seed)
 {
     (void)ctx;
     (void)seed;
@@ -126,22 +66,17 @@ void numkit_cas_seed_rng(numkit_cas_ctx *ctx, keel::u64 seed)
 int numkit_cas_has_function(const numkit_cas_ctx *ctx, const char *name)
 {
     if (!ctx || !name || !*name) return 0;
-    try {
-        return ctx->ctx.hasFunction(kToolboxNs, name) ? 1 : 0;
-    } catch (...) {
-        return 0;
-    }
+    return ctx->ctx.hasFunction(kToolboxNs, name) ? 1 : 0;
 }
 
 int numkit_cas_register_fn(numkit_cas_ctx *ctx,
-                            const char *name,
-                            numkit_host_fn fn,
-                            void *user_data,
-                            numkit_error *err)
+                           const char *name,
+                           numkit_host_fn fn,
+                           void *user_data,
+                           numkit_error *err)
 {
-    numkit::c_abi::clearError(err);
     if (!ctx || !name || !*name || !fn) {
-        numkit::c_abi::setError(err, 1, "Invalid arguments to numkit_cas_register_fn");
+        numkit::c_abi::setError(err, 1, "Invalid argument in numkit_cas_register_fn");
         return 1;
     }
     try {
@@ -173,12 +108,12 @@ const numkit_fn *numkit_cas_resolve(const numkit_cas_ctx *ctx, const char *name)
 }
 
 int numkit_cas_invoke(numkit_cas_ctx *ctx,
-                       const numkit_fn *fn,
-                       const numkit_val *const *args,
-                       keel::usize nargs,
-                       keel::usize nargout,
-                       numkit_val **outs,
-                       numkit_error *err)
+                      const numkit_fn *fn,
+                      const numkit_val *const *args,
+                      size_t nargs,
+                      size_t nargout,
+                      numkit_val **outs,
+                      numkit_error *err)
 {
     if (!ctx || !fn) {
         numkit::c_abi::setError(err, 1, "Null context or pre-resolved function pointer");
@@ -194,12 +129,12 @@ int numkit_cas_invoke(numkit_cas_ctx *ctx,
 }
 
 int numkit_cas_call(numkit_cas_ctx *ctx,
-                     const char *name,
-                     const numkit_val *const *args,
-                     keel::usize nargs,
-                     keel::usize nargout,
-                     numkit_val **outs,
-                     numkit_error *err)
+                    const char *name,
+                    const numkit_val *const *args,
+                    size_t nargs,
+                    size_t nargout,
+                    numkit_val **outs,
+                    numkit_error *err)
 {
     if (!ctx || !name || !*name) {
         numkit::c_abi::setError(err, 1, "Null context or empty function name");
@@ -213,10 +148,10 @@ int numkit_cas_call(numkit_cas_ctx *ctx,
                        });
 }
 
-keel::usize numkit_cas_format(const numkit_cas_ctx *ctx,
-                          const numkit_val *v,
-                          char *buf,
-                          keel::usize buf_cap)
+size_t numkit_cas_format(const numkit_cas_ctx *ctx,
+                         const numkit_val *v,
+                         char *buf,
+                         size_t buf_cap)
 {
     if (!ctx || !v) {
         if (buf && buf_cap > 0) buf[0] = '\0';

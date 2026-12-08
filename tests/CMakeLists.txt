@@ -9,9 +9,10 @@ if(NOT TARGET GTest::gtest_main)
     FetchContent_MakeAvailable(googletest)
 endif()
 
-if(TARGET numkit AND TARGET numkit_cas_core)
+if(TARGET numkit AND TARGET numkit_cas)
     add_executable(numkit_cas_test
         cas_plugin_test.cpp
+        cpp_api_test.cpp
     )
     target_include_directories(numkit_cas_test PRIVATE
         ${PROJECT_SOURCE_DIR}
@@ -20,15 +21,12 @@ if(TARGET numkit AND TARGET numkit_cas_core)
         ${PROJECT_SOURCE_DIR}/tests
     )
     target_link_libraries(numkit_cas_test PRIVATE
-        numkit_cas_core
+        numkit_cas
         numkit
         GTest::gtest_main
     )
     if(TARGET hwy AND TARGET hwy_contrib)
         target_link_libraries(numkit_cas_test PRIVATE hwy hwy_contrib)
-    endif()
-    if(TARGET numkit_cas)
-        add_dependencies(numkit_cas_test numkit_cas)
     endif()
     if(MSVC)
         target_compile_options(numkit_cas_test PRIVATE /W3 /MP /bigobj)

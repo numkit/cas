@@ -1,7 +1,7 @@
 // tests/cas_plugin_test.cpp — Dual-engine (TreeWalker + Bytecode VM) integration tests
 // for the Symbolic Math Toolbox (numkit::cas) plugin and `sym` object class.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <keel/math.h>
 #include <numkit/core/engine.hpp>
 #include <gtest/gtest.h>

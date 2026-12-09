@@ -256,6 +256,20 @@ BuiltinClass makeSymBuiltinClass()
     cls.methods.put(keel::String::from("char"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         outs[0] = symToChar(self, ctxMr(ctx));
     });
+    cls.methods.put(keel::String::from("vectorize"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        argcheck::checkNargin(1u + rest.size(), 1u, 1u, "vectorize");
+        keel::Allocator *mr = ctxMr(ctx);
+        const keel::String src = symToChar(self, mr).toString();
+        keel::String out(mr);
+        out.reserve(src.size() + 8u);
+        eachIdx(src.size(), [&](keel::usize i) {
+            const char ch = src[i];
+            if ((ch == '*' || ch == '/' || ch == '^') && (out.empty() || out.back() != '.'))
+                out.push_back('.');
+            out.push_back(ch);
+        });
+        outs[0] = Value::fromString(out.as_ref(), mr);
+    });
     cls.methods.put(keel::String::from("latex"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         outs[0] = latex(self, ctxMr(ctx));
     });

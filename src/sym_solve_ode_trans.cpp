@@ -64,19 +64,29 @@ namespace {
     return false;
 }
 
-void stripTrailingSolveOpts(keel::ArrayRef<Value> args, keel::usize &argEnd, bool &realOnly) noexcept
+void stripTrailingSolveOpts(keel::ArrayRef<Value> args, keel::usize &argEnd, bool &realOnly)
 {
     if (argEnd < 3u)
         return;
     keel::StringRef optName;
-    if (!isSolveOptionName(args[argEnd - 2u], optName))
+    if (isSolveOptionName(args[argEnd - 2u], optName)) {
+        if (optName.equals_ignore_ascii_case("Real")) {
+            const Value &ov = args[argEnd - 1u];
+            realOnly = ov.isLogical() ? ov.toBool() : (ov.isScalar() && ov.toScalar() != 0.0);
+        }
+        argEnd -= 2u;
+        stripTrailingSolveOpts(args, argEnd, realOnly);
         return;
-    if (optName.equals_ignore_ascii_case("Real")) {
-        const Value &ov = args[argEnd - 1u];
-        realOnly = ov.isLogical() ? ov.toBool() : (ov.isScalar() && ov.toScalar() != 0.0);
     }
-    argEnd -= 2u;
-    stripTrailingSolveOpts(args, argEnd, realOnly);
+    const Value &kCand = args[argEnd - 2u];
+    const Value &vCand = args[argEnd - 1u];
+    if (kCand.isText()) {
+        const keel::StringRef ks = kCand.asStringRef();
+        const bool valLooksLikeOpt = vCand.isLogical() || (vCand.isNumeric() && vCand.isScalar());
+        const bool keyDoubleUnder = (ks.size() >= 2u && ks[0u] == '_' && ks[1u] == '_');
+        if (valLooksLikeOpt || keyDoubleUnder)
+            detail::casFail("nk:solve:unknownOption", keel::format("solve: unknown option '{}'", ks));
+    }
 }
 
 [[nodiscard]] keel::usize findSolveVarStart(detail::Ctx &c, keel::ArrayRef<Value> args, keel::usize varStart) noexcept
@@ -521,15 +531,16 @@ Value laplace(const Value &fVal, const Value &a, const Value &b, keel::Allocator
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &c = *ctxPtr;
-    const detail::Expr f = detail::toSymExpr(fVal, c, "laplace");
     const detail::Expr t = a.isUnset() ? detail::defaultSymVar(c, fVal, "t") : detail::toSymExpr(a, c, "laplace");
     const detail::Expr s = b.isUnset() ? c.symbol("s") : detail::toSymExpr(b, c, "laplace");
-    const stem::cas::LaplaceResult res = stem::cas::laplace(c, f, t, s);
-    if (res.is_proved())
-        return detail::fromSymExpr(ctxPtr, res.expr, mr);
-    if (stem::cas::toolbox::contains_abstract_func_rec(c, f))
-        return detail::fromSymExpr(ctxPtr, stem::cas::toolbox::laplace_with_abstract_fallback(c, f, t, s), mr);
-    detail::casFail("nk:laplace:unevaluated", keel::format("laplace: could not compute Laplace transform ({})", res.reason));
+    return detail::mapSymUnary(fVal, c, [&](detail::Expr f) {
+        const stem::cas::LaplaceResult res = stem::cas::laplace(c, f, t, s);
+        if (res.is_proved())
+            return res.expr;
+        if (stem::cas::toolbox::contains_abstract_func_rec(c, f))
+            return stem::cas::toolbox::laplace_with_abstract_fallback(c, f, t, s);
+        detail::casFail("nk:laplace:unevaluated", keel::format("laplace: could not compute Laplace transform ({})", res.reason));
+    }, mr, "laplace");
 }
 
 Value ilaplace(const Value &fVal, const Value &a, const Value &b, keel::Allocator *mr)
@@ -537,15 +548,16 @@ Value ilaplace(const Value &fVal, const Value &a, const Value &b, keel::Allocato
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &c = *ctxPtr;
-    const detail::Expr F = detail::toSymExpr(fVal, c, "ilaplace");
     const detail::Expr s = a.isUnset() ? detail::defaultSymVar(c, fVal, "s") : detail::toSymExpr(a, c, "ilaplace");
     const detail::Expr t = b.isUnset() ? c.symbol("t") : detail::toSymExpr(b, c, "ilaplace");
-    const stem::cas::LaplaceResult res = stem::cas::ilaplace(c, F, s, t);
-    if (res.is_proved())
-        return detail::fromSymExpr(ctxPtr, res.expr, mr);
-    if (stem::cas::toolbox::contains_abstract_func_rec(c, F))
-        return detail::fromSymExpr(ctxPtr, c.func("ilaplace", {F, s, t}), mr);
-    detail::casFail("nk:ilaplace:unevaluated", keel::format("ilaplace: could not compute inverse Laplace transform ({})", res.reason));
+    return detail::mapSymUnary(fVal, c, [&](detail::Expr F) {
+        const stem::cas::LaplaceResult res = stem::cas::ilaplace(c, F, s, t);
+        if (res.is_proved())
+            return res.expr;
+        if (stem::cas::toolbox::contains_abstract_func_rec(c, F))
+            return c.func("ilaplace", {F, s, t});
+        detail::casFail("nk:ilaplace:unevaluated", keel::format("ilaplace: could not compute inverse Laplace transform ({})", res.reason));
+    }, mr, "ilaplace");
 }
 
 Value fourier(const Value &fVal, const Value &a, const Value &b, keel::Allocator *mr)
@@ -553,16 +565,17 @@ Value fourier(const Value &fVal, const Value &a, const Value &b, keel::Allocator
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &c = *ctxPtr;
-    const detail::Expr f = detail::toSymExpr(fVal, c, "fourier");
     const detail::Expr t = a.isUnset() ? detail::defaultSymVar(c, fVal, "t") : detail::toSymExpr(a, c, "fourier");
     const detail::Expr w = b.isUnset() ? c.symbol("w") : detail::toSymExpr(b, c, "fourier");
-    const stem::cas::FourierResult res = stem::cas::fourier(c, f, t, w);
-    if (res.is_proved())
-        return detail::fromSymExpr(ctxPtr, res.expr, mr);
-    detail::Expr distOut;
-    if (stem::cas::toolbox::fourier_abs_distributional(c, f, t, w, distOut))
-        return detail::fromSymExpr(ctxPtr, distOut, mr);
-    detail::casFail("nk:fourier:unevaluated", keel::format("fourier: could not compute Fourier transform ({})", res.reason));
+    return detail::mapSymUnary(fVal, c, [&](detail::Expr f) {
+        const stem::cas::FourierResult res = stem::cas::fourier(c, f, t, w);
+        if (res.is_proved())
+            return res.expr;
+        detail::Expr distOut;
+        if (stem::cas::toolbox::fourier_abs_distributional(c, f, t, w, distOut))
+            return distOut;
+        detail::casFail("nk:fourier:unevaluated", keel::format("fourier: could not compute Fourier transform ({})", res.reason));
+    }, mr, "fourier");
 }
 
 Value ifourier(const Value &fVal, const Value &a, const Value &b, keel::Allocator *mr)
@@ -570,18 +583,19 @@ Value ifourier(const Value &fVal, const Value &a, const Value &b, keel::Allocato
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &c = *ctxPtr;
-    const detail::Expr F = detail::toSymExpr(fVal, c, "ifourier");
     const detail::Expr w = a.isUnset() ? detail::defaultSymVar(c, fVal, "w") : detail::toSymExpr(a, c, "ifourier");
     const detail::Expr t = !b.isUnset()
                                ? detail::toSymExpr(b, c, "ifourier")
                                : ((c.kind(w) == detail::NodeKind::Symbol && c.symbol_name(w) == "x") ? c.symbol("t") : c.symbol("x"));
-    const stem::cas::FourierResult res = stem::cas::ifourier(c, F, w, t);
-    if (res.is_proved())
-        return detail::fromSymExpr(ctxPtr, res.expr, mr);
-    detail::Expr distOut;
-    if (stem::cas::toolbox::ifourier_inv_w2_distributional(c, F, w, t, distOut))
-        return detail::fromSymExpr(ctxPtr, distOut, mr);
-    detail::casFail("nk:ifourier:unevaluated", keel::format("ifourier: could not compute inverse Fourier transform ({})", res.reason));
+    return detail::mapSymUnary(fVal, c, [&](detail::Expr F) {
+        const stem::cas::FourierResult res = stem::cas::ifourier(c, F, w, t);
+        if (res.is_proved())
+            return res.expr;
+        detail::Expr distOut;
+        if (stem::cas::toolbox::ifourier_inv_w2_distributional(c, F, w, t, distOut))
+            return distOut;
+        detail::casFail("nk:ifourier:unevaluated", keel::format("ifourier: could not compute inverse Fourier transform ({})", res.reason));
+    }, mr, "ifourier");
 }
 
 Value ztrans(const Value &fVal, const Value &a, const Value &b, keel::Allocator *mr)
@@ -589,13 +603,14 @@ Value ztrans(const Value &fVal, const Value &a, const Value &b, keel::Allocator 
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &c = *ctxPtr;
-    const detail::Expr f = detail::toSymExpr(fVal, c, "ztrans");
     const detail::Expr n = a.isUnset() ? detail::defaultSymVar(c, fVal, "n") : detail::toSymExpr(a, c, "ztrans");
     const detail::Expr z = b.isUnset() ? c.symbol("z") : detail::toSymExpr(b, c, "ztrans");
-    const stem::cas::ZTransResult res = stem::cas::ztrans(c, f, n, z);
-    if (!res.is_proved())
-        detail::casFail("nk:ztrans:unevaluated", keel::format("ztrans: could not compute Z-transform ({})", res.reason));
-    return detail::fromSymExpr(ctxPtr, res.expr, mr);
+    return detail::mapSymUnary(fVal, c, [&](detail::Expr f) {
+        const stem::cas::ZTransResult res = stem::cas::ztrans(c, f, n, z);
+        if (!res.is_proved())
+            detail::casFail("nk:ztrans:unevaluated", keel::format("ztrans: could not compute Z-transform ({})", res.reason));
+        return res.expr;
+    }, mr, "ztrans");
 }
 
 Value iztrans(const Value &fVal, const Value &a, const Value &b, keel::Allocator *mr)
@@ -603,13 +618,14 @@ Value iztrans(const Value &fVal, const Value &a, const Value &b, keel::Allocator
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &c = *ctxPtr;
-    const detail::Expr F = detail::toSymExpr(fVal, c, "iztrans");
     const detail::Expr z = a.isUnset() ? detail::defaultSymVar(c, fVal, "z") : detail::toSymExpr(a, c, "iztrans");
     const detail::Expr n = b.isUnset() ? c.symbol("n") : detail::toSymExpr(b, c, "iztrans");
-    const stem::cas::ZTransResult res = stem::cas::iztrans(c, F, z, n);
-    if (!res.is_proved())
-        detail::casFail("nk:iztrans:unevaluated", keel::format("iztrans: could not compute inverse Z-transform ({})", res.reason));
-    return detail::fromSymExpr(ctxPtr, res.expr, mr);
+    return detail::mapSymUnary(fVal, c, [&](detail::Expr F) {
+        const stem::cas::ZTransResult res = stem::cas::iztrans(c, F, z, n);
+        if (!res.is_proved())
+            detail::casFail("nk:iztrans:unevaluated", keel::format("iztrans: could not compute inverse Z-transform ({})", res.reason));
+        return res.expr;
+    }, mr, "iztrans");
 }
 
 Value rsolve(const Value &eqVal, const Value &yVal, const Value &nVal, const Value &icsVal, keel::Allocator *mr)

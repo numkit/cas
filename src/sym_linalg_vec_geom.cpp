@@ -31,8 +31,22 @@ void requireMatrixAny(keel::StringRef fn, const Value &a)
 
 [[nodiscard]] keel::Array<detail::Expr> resolveCoordsOrDefaultX(detail::Ctx &c, const Value &coordsVal, const Value &exprSrc, keel::StringRef fn)
 {
-    if (!coordsVal.isUnset())
-        return detail::toSymVector(coordsVal, c, fn);
+    if (!coordsVal.isUnset()) {
+        if (!coordsVal.isCell() && (coordsVal.dims().ndims() > 2u ||
+            (coordsVal.dims().rows() > 1u && coordsVal.dims().cols() > 1u))) {
+            detail::casFail(keel::format("nk:{}:nonVectorVars", fn),
+                            keel::format("{}: variables argument must be a vector of symbols", fn));
+        }
+        keel::Array<detail::Expr> vars = detail::toSymVector(coordsVal, c, fn);
+        detail::eachIdx(vars.size(), [&](keel::usize i) {
+            if (c.kind(vars[i]) != detail::NodeKind::Symbol ||
+                stem::cas::toolbox::is_reserved_constant_symbol(c.symbol_name(vars[i]))) {
+                detail::casFail(keel::format("nk:{}:invalidVar", fn),
+                                keel::format("{}: variables must be symbolic variables", fn));
+            }
+        });
+        return vars;
+    }
     keel::Array<keel::String> names;
     detail::collectSymbolsFromValue(exprSrc, c, names);
     keel::Array<detail::Expr> vars;
@@ -119,7 +133,10 @@ Value charpoly(const Value &a, const Value &v, keel::Allocator *mr)
     const stem::cas::PolyCoeffsResult res = stem::cas::coeffs(c, *cp, lam);
     keel::Array<detail::Expr> desc;
     stem::cas::toolbox::reverse_exprs(res.dense.as_ref(), desc);
-    return detail::fromSymVector(ctxPtr, desc.as_ref(), /*column=*/false, mr);
+    Value outSym = detail::fromSymVector(ctxPtr, desc.as_ref(), /*column=*/false, mr);
+    if (!detail::isSymValue(a))
+        return detail::symToDouble(outSym, mr);
+    return outSym;
 }
 
 Value rank(const Value &a, keel::Allocator *mr)
@@ -391,16 +408,31 @@ Value wronskian(const Value &f, const Value &v, keel::Allocator *mr)
     return detail::fromSymExpr(ctxPtr, stem::cas::wronskian(c, funcs, var), mr);
 }
 
-Value potential(const Value &f, const Value &v, keel::Allocator *mr)
+Value potential(const Value &f, const Value &v, const Value &y, keel::Allocator *mr)
 {
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &c = *ctxPtr;
-    const stem::cas::PotentialResult res = stem::cas::scalar_potential(
-        c, detail::toSymVector(f, c, "potential"), detail::toSymVector(v, c, "potential"));
+    const keel::Array<detail::Expr> fVec = detail::toSymVector(f, c, "potential");
+    const keel::Array<detail::Expr> vVec = detail::toSymVector(v, c, "potential");
+    if (fVec.empty() || fVec.size() != vVec.size())
+        detail::casFail("nk:potential:dimMismatch", "potential: vector field and variable vector must have the same length");
+    detail::eachIdx(vVec.size(), [&](keel::usize i) {
+        if (c.kind(vVec[i]) != detail::NodeKind::Symbol)
+            detail::casFail("nk:potential:invalidVar", "potential: second argument must be symbolic variables");
+    });
+    const stem::cas::PotentialResult res = stem::cas::scalar_potential(c, fVec.as_ref(), vVec.as_ref());
     if (!res.is_proved())
-        detail::casFail("nk:potential:notConservative", keel::format("potential: vector field is not conservative ({})", res.reason));
-    return detail::fromSymExpr(ctxPtr, res.phi, mr);
+        return detail::fromSymExpr(ctxPtr, c.symbol("NaN"), mr);
+    detail::Expr phi = res.phi;
+    if (!y.isUnset()) {
+        const keel::Array<detail::Expr> yVec = detail::toSymVector(y, c, "potential");
+        if (yVec.size() != vVec.size())
+            detail::casFail("nk:potential:dimMismatch", "potential: base point must have the same length as variable vector");
+        const detail::Expr phi0 = stem::cas::toolbox::subs_multi_rec(c, phi, vVec.as_ref(), yVec.as_ref());
+        phi = stem::cas::simplify(c, c.add({phi, c.neg(phi0)}));
+    }
+    return detail::fromSymExpr(ctxPtr, phi, mr);
 }
 
 Value eulerlagrange(const Value &l, const Value &t, const Value &q, const Value &qdot, const Value &ddqVal, keel::Allocator *mr)

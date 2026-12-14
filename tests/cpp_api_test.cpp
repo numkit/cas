@@ -58,11 +58,11 @@ TEST(CasCppApiTest, StructuredBindingsMultiOutputAndVpa)
     EXPECT_TRUE(num.isObject());
     EXPECT_TRUE(den.isObject());
 
-    auto [cf, terms] = cas::coeffs<2>(cas::sym(Value::fromString("3*x^2 + 5*x + 7")), x);
+    auto [cf, terms] = cas::coeffs<2>(cas::sym(Value::fromString("3*x^2 + 5*x + 7")), {x});
     EXPECT_EQ(cf.numel(), 3u);
     EXPECT_EQ(terms.numel(), 3u);
 
-    auto [facs, mults] = cas::factor<2>(cas::sym(Value::fromString("(x - 1)^2 * (x + 2)")), x);
+    auto [facs, mults] = cas::factor<2>(cas::sym(Value::fromString("(x - 1)^2 * (x + 2)")), {x});
     EXPECT_GE(facs.numel(), 2u);
     EXPECT_EQ(mults.numel(), facs.numel());
 

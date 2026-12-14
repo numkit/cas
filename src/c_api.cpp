@@ -59,8 +59,8 @@ void numkit_cas_ctx_destroy(numkit_cas_ctx *ctx)
 
 void numkit_cas_seed_rng(numkit_cas_ctx *ctx, uint64_t seed)
 {
-    (void)ctx;
-    (void)seed;
+    keel::unused(ctx);
+    keel::unused(seed);
 }
 
 int numkit_cas_has_function(const numkit_cas_ctx *ctx, const char *name)

@@ -36,6 +36,8 @@ keel::Arc<NativePayload> SymPayload::clone(keel::Allocator *alloc) const
     keel::Array<Expr> paramsCopy;
     paramsCopy.reserve(funParams.size());
     eachIdx(funParams.size(), [&](keel::usize i) { paramsCopy.push_back(funParams[i]); });
+    if (funIsMatrix)
+        return keel::make_arc_in<SymPayload>(resolveMr(alloc), ctx, funBodyMat.clone(), keel::move(paramsCopy));
     return keel::make_arc_in<SymPayload>(resolveMr(alloc), ctx, expr, keel::move(paramsCopy));
 }
 
@@ -230,6 +232,19 @@ Value fromSymfunExpr(const keel::Arc<Ctx> &c, Expr e, keel::ArrayRef<Expr> param
     eachIdx(params.size(), [&](keel::usize i) { pvec.push_back(params[i]); });
     auto st = keel::make_arc_in<ObjectState>(mr, mr);
     st->native = keel::make_arc_in<SymPayload>(mr, c, e, keel::move(pvec));
+    return Value::object("symfun", keel::move(st), /*isHandle=*/false, mr);
+}
+
+Value fromSymfunMatrix(const keel::Arc<Ctx> &c, const SymMatrix &body, keel::ArrayRef<Expr> params, keel::Allocator *mr)
+{
+    if (body.rows() == 1u && body.cols() == 1u)
+        return fromSymfunExpr(c, body(0u, 0u), params, mr);
+    mr = resolveMr(mr);
+    keel::Array<Expr> pvec;
+    pvec.reserve(params.size());
+    eachIdx(params.size(), [&](keel::usize i) { pvec.push_back(params[i]); });
+    auto st = keel::make_arc_in<ObjectState>(mr, mr);
+    st->native = keel::make_arc_in<SymPayload>(mr, c, body.clone(), keel::move(pvec));
     return Value::object("symfun", keel::move(st), /*isHandle=*/false, mr);
 }
 

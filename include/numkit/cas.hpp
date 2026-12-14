@@ -90,9 +90,10 @@ NUMKIT_CAS_API void syms(const Value &arg1, keel::ArrayRef<Value> opts = {}, Plu
 
 /// @brief Test whether symbolic relational conditions hold identically under current assumptions.
 /// @param cond  Symbolic relational condition or array of conditions.
+/// @param opts  Optional Name-Value options such as `'Unknown'` (`'false'`, `'true'`, `'error'`).
 /// @param mr    Memory resource for output allocations (`nullptr` for process default).
 /// @return Logical scalar or logical array @ref Value.
-[[nodiscard]] NUMKIT_CAS_API Value isAlways(const Value &cond, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_CAS_API Value isAlways(const Value &cond, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Convert a symbolic expression or matrix into an executable function handle.
 /// @param f     Symbolic expression, matrix, or `symfun`.
@@ -147,11 +148,12 @@ template <keel::usize N> requires (N == 1u)
 /// @return String @ref Value containing LaTeX source.
 [[nodiscard]] NUMKIT_CAS_API Value latex(const Value &x, keel::Allocator *mr = nullptr);
 
-/// @brief Format a symbolic expression as C source code.
-/// @param x   Symbolic expression.
-/// @param mr  Memory resource for output allocations (`nullptr` for process default).
-/// @return String @ref Value containing C expression source.
-[[nodiscard]] NUMKIT_CAS_API Value ccode(const Value &x, keel::Allocator *mr = nullptr);
+/// @brief Format a symbolic expression or matrix as C source code.
+/// @param x     Symbolic expression or matrix.
+/// @param opts  Optional Name-Value options (`'File'`, `'Comments'`, `'Optimize'`).
+/// @param mr    Memory resource for output allocations (`nullptr` for process default).
+/// @return String @ref Value containing C source statement(s).
+[[nodiscard]] NUMKIT_CAS_API Value ccode(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Format or display a symbolic expression or matrix cleanly.
 /// @param x     Symbolic expression, matrix, or string.
@@ -199,38 +201,40 @@ template <keel::usize N> requires (N == 1u)
 [[nodiscard]] NUMKIT_CAS_API Value symvar(const Value &s, const Value &n = Value(), keel::Allocator *mr = nullptr);
 
 /// @brief Simplify symbolic expressions or matrices.
-/// @param x   Symbolic scalar or array.
-/// @param mr  Memory resource for output allocations (`nullptr` for process default).
+/// @param x     Symbolic scalar or array.
+/// @param opts  Optional Name-Value options (`'Steps'`, `'IgnoreAnalyticConstraints'`, etc.).
+/// @param mr    Memory resource for output allocations (`nullptr` for process default).
 /// @return Simplified symbolic @ref Value.
-[[nodiscard]] NUMKIT_CAS_API Value simplify(const Value &x, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_CAS_API Value simplify(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Expand products and integer powers in symbolic expressions.
-/// @param x   Symbolic scalar or array.
-/// @param mr  Memory resource for output allocations (`nullptr` for process default).
+/// @param x     Symbolic scalar or array.
+/// @param opts  Optional Name-Value options (`'ArithmeticOnly'`, `'IgnoreAnalyticConstraints'`).
+/// @param mr    Memory resource for output allocations (`nullptr` for process default).
 /// @return Expanded symbolic @ref Value.
-[[nodiscard]] NUMKIT_CAS_API Value expand(const Value &x, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_CAS_API Value expand(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
-/// @brief Factor symbolic polynomials or rational numbers (`[F, M] = factor(x, ...)`).
+/// @brief Factor symbolic polynomials or integers (`[F, M] = factor(x, ...)`).
 /// @param x     Symbolic expression.
-/// @param vars  Optional variable or variable vector restricting factorization.
+/// @param opts  Optional variables argument and/or Name-Value options (`'FactorMode'`).
 /// @param outs  Output slice (`1` for repeated factors, `2` for unique factors and multiplicities).
 /// @param mr    Memory resource for output allocations (`nullptr` for process default).
-NUMKIT_CAS_API void factor(const Value &x, const Value &vars, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+NUMKIT_CAS_API void factor(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 /// @overload
 /// @param x     Symbolic expression.
-/// @param vars  Optional variable or variable vector restricting factorization.
+/// @param opts  Optional variables argument and/or Name-Value options (`'FactorMode'`).
 /// @param mr    Memory resource for output allocations (`nullptr` for process default).
 /// @return Row vector of symbolic factors @ref Value.
-[[nodiscard]] NUMKIT_CAS_API Value factor(const Value &x, const Value &vars = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_CAS_API Value factor(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 /// @overload
 /// @tparam N Number of requested outputs (`1..2`).
 /// @param x     Symbolic expression.
-/// @param vars  Optional variable or variable vector restricting factorization.
+/// @param opts  Optional variables argument and/or Name-Value options (`'FactorMode'`).
 /// @param mr    Memory resource for output allocations (`nullptr` for process default).
 /// @return Structured-binding tuple of @p N @ref Value results.
 template <keel::usize N> requires (N >= 1u && N <= 2u)
-[[nodiscard]] inline ValueOut<N> factor(const Value &x, const Value &vars = Value(), keel::Allocator *mr = nullptr)
-{ Value outBuf_[N]; factor(x, vars, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+[[nodiscard]] inline ValueOut<N> factor(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr)
+{ Value outBuf_[N]; factor(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Collect like powers of a specified symbolic variable.
 /// @param p   Symbolic expression or matrix.
@@ -239,27 +243,27 @@ template <keel::usize N> requires (N >= 1u && N <= 2u)
 /// @return Collected symbolic @ref Value.
 [[nodiscard]] NUMKIT_CAS_API Value collect(const Value &p, const Value &v = Value(), keel::Allocator *mr = nullptr);
 
-/// @brief Extract polynomial coefficients and corresponding monomials (`[C, T] = coeffs(p, v)`).
+/// @brief Extract polynomial coefficients and corresponding monomials (`[C, T] = coeffs(p, ...)`).
 /// @param p     Symbolic polynomial expression.
-/// @param v     Optional polynomial variable.
+/// @param opts  Optional variable argument and/or `'All'` flag.
 /// @param outs  Output slice receiving coefficients and optional monomial vector.
 /// @param mr    Memory resource for output allocations (`nullptr` for process default).
-NUMKIT_CAS_API void coeffs(const Value &p, const Value &v, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+NUMKIT_CAS_API void coeffs(const Value &p, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 /// @overload
-/// @param p   Symbolic polynomial expression.
-/// @param v   Optional polynomial variable.
-/// @param mr  Memory resource for output allocations (`nullptr` for process default).
+/// @param p     Symbolic polynomial expression.
+/// @param opts  Optional variable argument and/or `'All'` flag.
+/// @param mr    Memory resource for output allocations (`nullptr` for process default).
 /// @return Row vector of polynomial coefficients @ref Value.
-[[nodiscard]] NUMKIT_CAS_API Value coeffs(const Value &p, const Value &v = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_CAS_API Value coeffs(const Value &p, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 /// @overload
 /// @tparam N Number of requested outputs (`1..2`).
-/// @param p   Symbolic polynomial expression.
-/// @param v   Optional polynomial variable.
-/// @param mr  Memory resource for output allocations (`nullptr` for process default).
+/// @param p     Symbolic polynomial expression.
+/// @param opts  Optional variable argument and/or `'All'` flag.
+/// @param mr    Memory resource for output allocations (`nullptr` for process default).
 /// @return Structured-binding tuple of @p N @ref Value results.
 template <keel::usize N> requires (N >= 1u && N <= 2u)
-[[nodiscard]] inline ValueOut<N> coeffs(const Value &p, const Value &v = Value(), keel::Allocator *mr = nullptr)
-{ Value outBuf_[N]; coeffs(p, v, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+[[nodiscard]] inline ValueOut<N> coeffs(const Value &p, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr)
+{ Value outBuf_[N]; coeffs(p, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Split symbolic rational expressions into numerator and denominator (`[N, D] = numden(x)`).
 /// @param x     Symbolic expression or matrix.
@@ -281,11 +285,11 @@ template <keel::usize N> requires (N >= 1u && N <= 2u)
 { Value outBuf_[N]; numden(x, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Compute partial fraction decomposition of a symbolic rational expression.
-/// @param f   Symbolic expression or matrix.
-/// @param v   Optional expansion variable.
-/// @param mr  Memory resource for output allocations (`nullptr` for process default).
+/// @param f     Symbolic expression or matrix.
+/// @param opts  Optional expansion variable and/or Name-Value options (`'FactorMode'`).
+/// @param mr    Memory resource for output allocations (`nullptr` for process default).
 /// @return Partial fraction form @ref Value.
-[[nodiscard]] NUMKIT_CAS_API Value partfrac(const Value &f, const Value &v = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_CAS_API Value partfrac(const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Substitute variables or subexpressions in symbolic expressions.
 /// @param s       Target symbolic expression or matrix.
@@ -347,36 +351,27 @@ template <keel::usize N> requires (N >= 1u && N <= 2u)
 /// @return Multivariate Taylor polynomial @ref Value.
 [[nodiscard]] NUMKIT_CAS_API Value mtaylor(const Value &f, const Value &vars, const Value &a = Value(), const Value &order = Value(), keel::Allocator *mr = nullptr);
 
-/// @brief Compute rational Pade approximant (`[R, P, Q] = pade(f, v, x0, m, n)`).
-/// @param f       Symbolic expression.
-/// @param var     Optional expansion variable.
-/// @param x0      Optional expansion point (defaults to `0`).
-/// @param orderM  Optional numerator degree or `[m, n]` pair.
-/// @param orderN  Optional denominator degree.
-/// @param outs    Output slice (`1` for `P/Q`, `2` for `[P, Q]`, `3` for `[P/Q, P, Q]`).
-/// @param mr      Memory resource for output allocations (`nullptr` for process default).
-NUMKIT_CAS_API void pade(const Value &f, const Value &var, const Value &x0, const Value &orderM, const Value &orderN, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+/// @brief Compute rational Pade approximant (`[R, P, Q] = pade(f, ...)`).
+/// @param f     Symbolic expression.
+/// @param opts  Optional positional `(var, x0, m, n)` and/or Name-Value `'Order'`, `'ExpansionPoint'`, `'OrderMode'`.
+/// @param outs  Output slice (`1` for `P/Q`, `2` for `[P, Q]`, `3` for `[P/Q, P, Q]`).
+/// @param mr    Memory resource for output allocations (`nullptr` for process default).
+NUMKIT_CAS_API void pade(const Value &f, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 /// @overload
-/// @param f       Symbolic expression.
-/// @param var     Optional expansion variable.
-/// @param x0      Optional expansion point (defaults to `0`).
-/// @param orderM  Optional numerator degree or `[m, n]` pair.
-/// @param orderN  Optional denominator degree.
-/// @param mr      Memory resource for output allocations (`nullptr` for process default).
+/// @param f     Symbolic expression.
+/// @param opts  Optional positional `(var, x0, m, n)` and/or Name-Value `'Order'`, `'ExpansionPoint'`, `'OrderMode'`.
+/// @param mr    Memory resource for output allocations (`nullptr` for process default).
 /// @return Symbolic Pade rational approximant @ref Value.
-[[nodiscard]] NUMKIT_CAS_API Value pade(const Value &f, const Value &var = Value(), const Value &x0 = Value(), const Value &orderM = Value(), const Value &orderN = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_CAS_API Value pade(const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 /// @overload
 /// @tparam N Number of requested outputs (`1..3`).
-/// @param f       Symbolic expression.
-/// @param var     Optional expansion variable.
-/// @param x0      Optional expansion point (defaults to `0`).
-/// @param orderM  Optional numerator degree or `[m, n]` pair.
-/// @param orderN  Optional denominator degree.
-/// @param mr      Memory resource for output allocations (`nullptr` for process default).
+/// @param f     Symbolic expression.
+/// @param opts  Optional positional `(var, x0, m, n)` and/or Name-Value `'Order'`, `'ExpansionPoint'`, `'OrderMode'`.
+/// @param mr    Memory resource for output allocations (`nullptr` for process default).
 /// @return Structured-binding tuple of @p N @ref Value results.
 template <keel::usize N> requires (N >= 1u && N <= 3u)
-[[nodiscard]] inline ValueOut<N> pade(const Value &f, const Value &var = Value(), const Value &x0 = Value(), const Value &orderM = Value(), const Value &orderN = Value(), keel::Allocator *mr = nullptr)
-{ Value outBuf_[N]; pade(f, var, x0, orderM, orderN, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+[[nodiscard]] inline ValueOut<N> pade(const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr)
+{ Value outBuf_[N]; pade(f, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Compute symbolic Cauchy residue at a point.
 /// @param f    Symbolic expression.
@@ -454,12 +449,13 @@ template <keel::usize N> requires (N >= 1u && N <= 3u)
 /// @return Symbolic `hermiteH(n, x)` @ref Value.
 [[nodiscard]] NUMKIT_CAS_API Value hermiteH(const Value &n, const Value &x, keel::Allocator *mr = nullptr);
 
-/// @brief Evaluate Laguerre polynomial of degree `n` symbolically.
+/// @brief Evaluate Laguerre or generalized Laguerre polynomial of degree `n`.
 /// @param n   Degree expression.
-/// @param x   Symbolic or numeric argument.
+/// @param a   Evaluation point (2-arg form) or parameter `a` (3-arg form).
+/// @param x   Optional evaluation point in 3-arg associated form `laguerreL(n, a, x)`.
 /// @param mr  Memory resource for output allocations (`nullptr` for process default).
-/// @return Symbolic `laguerreL(n, x)` @ref Value.
-[[nodiscard]] NUMKIT_CAS_API Value laguerreL(const Value &n, const Value &x, keel::Allocator *mr = nullptr);
+/// @return Symbolic `laguerreL` @ref Value.
+[[nodiscard]] NUMKIT_CAS_API Value laguerreL(const Value &n, const Value &a, const Value &x = Value(), keel::Allocator *mr = nullptr);
 
 /// @brief Evaluate Heaviside step function symbolically.
 /// @param x   Symbolic or numeric argument.
@@ -467,17 +463,19 @@ template <keel::usize N> requires (N >= 1u && N <= 3u)
 /// @return Symbolic `heaviside(x)` @ref Value.
 [[nodiscard]] NUMKIT_CAS_API Value heaviside(const Value &x, keel::Allocator *mr = nullptr);
 
-/// @brief Evaluate Dirac delta generalized function symbolically.
-/// @param x   Symbolic or numeric argument.
+/// @brief Evaluate Dirac delta generalized function or its `k`-th derivative.
+/// @param a   Point argument `x` (1-arg form) or derivative order `k` (2-arg form).
+/// @param b   Optional point argument `x` when @p a is the derivative order.
 /// @param mr  Memory resource for output allocations (`nullptr` for process default).
-/// @return Symbolic `dirac(x)` @ref Value.
-[[nodiscard]] NUMKIT_CAS_API Value dirac(const Value &x, keel::Allocator *mr = nullptr);
+/// @return Numeric double or symbolic `dirac` @ref Value.
+[[nodiscard]] NUMKIT_CAS_API Value dirac(const Value &a, const Value &b = Value(), keel::Allocator *mr = nullptr);
 
-/// @brief Evaluate Riemann zeta function symbolically.
-/// @param x   Symbolic or numeric argument.
+/// @brief Evaluate Riemann zeta function or its `n`-th derivative.
+/// @param a   Point argument `s` (1-arg form) or derivative order `n` (2-arg form).
+/// @param b   Optional point argument `s` when @p a is the derivative order.
 /// @param mr  Memory resource for output allocations (`nullptr` for process default).
-/// @return Symbolic `zeta(x)` @ref Value.
-[[nodiscard]] NUMKIT_CAS_API Value zeta(const Value &x, keel::Allocator *mr = nullptr);
+/// @return Numeric double or symbolic `zeta` @ref Value.
+[[nodiscard]] NUMKIT_CAS_API Value zeta(const Value &a, const Value &b = Value(), keel::Allocator *mr = nullptr);
 
 // ── Equations, Polynomial Ideals, ODE/PDE & Integral Transforms ──
 
@@ -817,9 +815,10 @@ template <keel::usize N> requires (N >= 1u && N <= 3u)
 /// @brief Compute scalar potential of a conservative vector field.
 /// @param f   Vector field components.
 /// @param v   Coordinate variable vector.
+/// @param y   Optional base point vector where the potential vanishes.
 /// @param mr  Memory resource for output allocations (`nullptr` for process default).
-/// @return Scalar potential expression @ref Value.
-[[nodiscard]] NUMKIT_CAS_API Value potential(const Value &f, const Value &v, keel::Allocator *mr = nullptr);
+/// @return Scalar potential expression @ref Value (or `sym(NaN)` when non-conservative).
+[[nodiscard]] NUMKIT_CAS_API Value potential(const Value &f, const Value &v, const Value &y = Value(), keel::Allocator *mr = nullptr);
 
 /// @brief Derive Euler-Lagrange equations for a Lagrangian functional.
 /// @param l     Lagrangian expression `L(t, q, dq)`.

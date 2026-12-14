@@ -30,6 +30,8 @@ struct SymPayload : public NativePayload
 {
     keel::Arc<Ctx> ctx;
     Expr expr;
+    SymMatrix funBodyMat;
+    bool funIsMatrix = false;
     keel::Array<Expr> funParams;
 
     SymPayload() = default;
@@ -39,6 +41,11 @@ struct SymPayload : public NativePayload
     }
     SymPayload(keel::Arc<Ctx> c, Expr e, keel::Array<Expr> params)
         : ctx(keel::move(c)), expr(e), funParams(keel::move(params))
+    {
+    }
+    SymPayload(keel::Arc<Ctx> c, SymMatrix bodyMat, keel::Array<Expr> params)
+        : ctx(keel::move(c)), expr(bodyMat.empty() ? Expr{} : bodyMat(0u, 0u)),
+          funBodyMat(keel::move(bodyMat)), funIsMatrix(true), funParams(keel::move(params))
     {
     }
 
@@ -98,6 +105,7 @@ void collectSymbolsFromValue(const Value &v, Ctx &c, keel::Array<keel::String> &
 
 [[nodiscard]] Value fromSymExpr(const keel::Arc<Ctx> &c, Expr e, keel::Allocator *mr = nullptr);
 [[nodiscard]] Value fromSymfunExpr(const keel::Arc<Ctx> &c, Expr e, keel::ArrayRef<Expr> params, keel::Allocator *mr = nullptr);
+[[nodiscard]] Value fromSymfunMatrix(const keel::Arc<Ctx> &c, const SymMatrix &body, keel::ArrayRef<Expr> params, keel::Allocator *mr = nullptr);
 [[nodiscard]] Value fromSymMatrix(const keel::Arc<Ctx> &c, const SymMatrix &m, keel::Allocator *mr = nullptr);
 [[nodiscard]] Value fromSymVector(const keel::Arc<Ctx> &c, keel::ArrayRef<Expr> vec, bool column = true, keel::Allocator *mr = nullptr);
 

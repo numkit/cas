@@ -227,7 +227,7 @@ TEST_F(CasPluginTest, CodeGenerationAndValidationErrors)
 {
     evalBoth("syms x");
     expectString("latex(x^2 + 1)", "1 + x^{2}");
-    expectString("ccode(x + 1)", "1.0 + x");
+    expectString("ccode(x + 1)", "  t0 = 1.0 + x;");
 
     // Argcheck validation errors
     expectThrowsBoth("sym(1, 2, 3)");
@@ -291,8 +291,9 @@ TEST_F(CasPluginTest, FieldtestRegressionsRelationalSymfunDsolveIlaplaceSolveCom
 
     // 7. pretty and matlabFunction
     evalBoth("pretty(x^2 + 1);");
-    evalBoth("ps = pretty(x^2 + 1);");
-    expectString("ps", "1 + x^2");
+    evalBoth("ps = evalc('pretty(x^2 + 1)');");
+    EXPECT_TRUE(vm.eval("contains(ps, 'x^2')").toBool());
+    expectThrowsBoth("ps = pretty(x^2 + 1);");
     evalBoth("fh = matlabFunction(sol_sf1);");
     expectScalar("fh(0)", 1.0, 1e-12);
     expectScalar("fh(1)", keel::exp(-5.0), 1e-12);

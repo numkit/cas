@@ -57,7 +57,7 @@ void addBinarySpecMethod(BuiltinClass &cls, BinarySpecEntry entry)
                 exprs[i] = static_cast<const SymPayload *>(st->native.get())->expr;
         });
         if (valid && stem::cas::toolbox::is_sym_relational_all(c, exprs.as_ref()))
-            return Value::resolveIndices(isAlways(raw, mr), dimSize, mr);
+            return Value::resolveIndices(isAlways(raw, {}, mr), dimSize, mr);
     }
     return Value::resolveIndices(raw, dimSize, mr);
 }
@@ -232,7 +232,7 @@ BuiltinClass makeSymBuiltinClass()
 
     static constexpr const char *kUnaryElemFns[] = {
         "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
-        "exp", "log", "sqrt", "abs", "erf", "erfc", "erfi", "gamma", "airyAi", "airyBi", "heaviside", "dirac", "zeta", "Ei"
+        "exp", "log", "sqrt", "abs", "erf", "erfc", "erfi", "gamma", "airyAi", "airyBi", "heaviside", "Ei"
     };
     keel::for_each(keel::ArrayRef<const char *>(kUnaryElemFns), [&](const char *fn) { addUnaryElemMethod(cls, fn); });
 
@@ -241,9 +241,22 @@ BuiltinClass makeSymBuiltinClass()
         {"besselJ", "besselJ"}, {"besselY", "besselY"}, {"besselI", "besselI"}, {"besselK", "besselK"},
         {"legendreP", "legendreP"}, {"legendreQ", "legendreQ"},
         {"chebyshevT", "chebyshevT"}, {"chebyshevU", "chebyshevU"},
-        {"hermiteH", "hermiteH"}, {"laguerreL", "laguerreL"}
+        {"hermiteH", "hermiteH"}
     };
     keel::for_each(keel::ArrayRef<BinarySpecEntry>(kBinarySpecFns), [&](BinarySpecEntry entry) { addBinarySpecMethod(cls, entry); });
+
+    cls.methods.put(keel::String::from("laguerreL"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        argcheck::checkNargin(1u + rest.size(), 2u, 3u, "laguerreL");
+        outs[0] = laguerreL(self, rest[0], optArg(rest, 1u), ctxMr(ctx));
+    });
+    cls.methods.put(keel::String::from("dirac"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        argcheck::checkNargin(1u + rest.size(), 1u, 2u, "dirac");
+        outs[0] = dirac(self, optArg(rest, 0u), ctxMr(ctx));
+    });
+    cls.methods.put(keel::String::from("zeta"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        argcheck::checkNargin(1u + rest.size(), 1u, 2u, "zeta");
+        outs[0] = zeta(self, optArg(rest, 0u), ctxMr(ctx));
+    });
 
     // Methods forwarding to public C++ Value APIs
     cls.methods.put(keel::String::from("double"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
@@ -270,39 +283,38 @@ BuiltinClass makeSymBuiltinClass()
         });
         outs[0] = Value::fromString(out.as_ref(), mr);
     });
-    cls.methods.put(keel::String::from("latex"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+    cls.methods.put(keel::String::from("latex"), [](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        argcheck::checkNargout(nargout, 1u, "latex");
         outs[0] = latex(self, ctxMr(ctx));
     });
-    cls.methods.put(keel::String::from("ccode"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        outs[0] = ccode(self, ctxMr(ctx));
+    cls.methods.put(keel::String::from("ccode"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        outs[0] = ccode(self, rest, ctxMr(ctx));
     });
-    cls.methods.put(keel::String::from("pretty"), [](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        pretty(self, ctx.engine, (nargout == 0u) ? keel::MutArrayRef<Value>{} : sliceOuts(outs, nargout), ctxMr(ctx));
+    cls.methods.put(keel::String::from("pretty"), [](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value>, CallContext &ctx) {
+        argcheck::checkNargout(nargout, 0u, "pretty");
+        pretty(self, ctx.engine, keel::MutArrayRef<Value>{}, ctxMr(ctx));
     });
-    cls.methods.put(keel::String::from("simplify"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        outs[0] = simplify(self, ctxMr(ctx));
+    cls.methods.put(keel::String::from("simplify"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        outs[0] = simplify(self, rest, ctxMr(ctx));
     });
-    cls.methods.put(keel::String::from("expand"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        outs[0] = expand(self, ctxMr(ctx));
+    cls.methods.put(keel::String::from("expand"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        outs[0] = expand(self, rest, ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("factor"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        argcheck::checkNargin(1u + rest.size(), 1u, 2u, "factor");
-        factor(self, optArg(rest, 0u), sliceOuts(outs, nargout), ctxMr(ctx));
+        factor(self, rest, sliceOuts(outs, nargout), ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("collect"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         argcheck::checkNargin(1u + rest.size(), 1u, 2u, "collect");
         outs[0] = collect(self, optArg(rest, 0u), ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("coeffs"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        argcheck::checkNargin(1u + rest.size(), 1u, 2u, "coeffs");
-        coeffs(self, optArg(rest, 0u), sliceOuts(outs, nargout), ctxMr(ctx));
+        coeffs(self, rest, sliceOuts(outs, nargout), ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("numden"), [](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         numden(self, sliceOuts(outs, nargout), ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("partfrac"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        argcheck::checkNargin(1u + rest.size(), 1u, 2u, "partfrac");
-        outs[0] = partfrac(self, optArg(rest, 0u), ctxMr(ctx));
+        outs[0] = partfrac(self, rest, ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("subs"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         argcheck::checkNargin(1u + rest.size(), 2u, 3u, "subs");
@@ -339,8 +351,7 @@ BuiltinClass makeSymBuiltinClass()
         outs[0] = mtaylor(self, rest[0], optArg(rest, 1u), optArg(rest, 2u), ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("pade"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        argcheck::checkNargin(1u + rest.size(), 1u, 5u, "pade");
-        pade(self, optArg(rest, 0u), optArg(rest, 1u), optArg(rest, 2u), optArg(rest, 3u), sliceOuts(outs, nargout), ctxMr(ctx));
+        pade(self, rest, sliceOuts(outs, nargout), ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("residue"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         argcheck::checkNargin(1u + rest.size(), 1u, 3u, "residue");
@@ -458,8 +469,26 @@ BuiltinClass makeSymBuiltinClass()
         outs[0] = wronskian(self, optArg(rest, 0u), ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("potential"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        argcheck::checkNargin(1u + rest.size(), 2u, 2u, "potential");
-        outs[0] = potential(self, rest[0], ctxMr(ctx));
+        argcheck::checkNargin(1u + rest.size(), 2u, 3u, "potential");
+        outs[0] = potential(self, rest[0], optArg(rest, 1u), ctxMr(ctx));
+    });
+    cls.methods.put(keel::String::from("diag"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        argcheck::checkNargin(1u + rest.size(), 1u, 2u, "diag");
+        const keel::i64 k = rest.empty() ? 0 : keel::as<keel::i64>(rest[0].toScalar());
+        auto ctxPtr = defaultCtx();
+        outs[0] = fromSymMatrix(ctxPtr, stem::cas::sym_diag(*ctxPtr, toSymMatrix(self, *ctxPtr, "diag"), k), ctxMr(ctx));
+    });
+    cls.methods.put(keel::String::from("sum"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        argcheck::checkNargin(1u + rest.size(), 1u, 2u, "sum");
+        const keel::i32 d = rest.empty() ? 0 : keel::as<keel::i32>(rest[0].toScalar());
+        auto ctxPtr = defaultCtx();
+        outs[0] = fromSymMatrix(ctxPtr, stem::cas::sym_sum(*ctxPtr, toSymMatrix(self, *ctxPtr, "sum"), d), ctxMr(ctx));
+    });
+    cls.methods.put(keel::String::from("prod"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        argcheck::checkNargin(1u + rest.size(), 1u, 2u, "prod");
+        const keel::i32 d = rest.empty() ? 0 : keel::as<keel::i32>(rest[0].toScalar());
+        auto ctxPtr = defaultCtx();
+        outs[0] = fromSymMatrix(ctxPtr, stem::cas::sym_prod(*ctxPtr, toSymMatrix(self, *ctxPtr, "prod"), d), ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("assume"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         argcheck::checkNargin(1u + rest.size(), 1u, 2u, "assume");
@@ -478,7 +507,8 @@ BuiltinClass makeSymBuiltinClass()
         }
         outs[0] = symToDouble(self, mr);
     });
-    cls.methods.put(keel::String::from("assumptions"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+    cls.methods.put(keel::String::from("assumptions"), [](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        argcheck::checkNargout(nargout, 1u, "assumptions");
         outs[0] = assumptions(self, ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("lhs"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
@@ -487,11 +517,11 @@ BuiltinClass makeSymBuiltinClass()
     cls.methods.put(keel::String::from("rhs"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         outs[0] = rhs(self, ctxMr(ctx));
     });
-    cls.methods.put(keel::String::from("isAlways"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        outs[0] = isAlways(self, ctxMr(ctx));
+    cls.methods.put(keel::String::from("isAlways"), [](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
+        outs[0] = isAlways(self, rest, ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("logical"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        outs[0] = isAlways(self, ctxMr(ctx));
+        outs[0] = isAlways(self, {}, ctxMr(ctx));
     });
     cls.methods.put(keel::String::from("formula"), [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         outs[0] = formula(self, ctxMr(ctx));
@@ -535,7 +565,7 @@ BuiltinClass makeSymBuiltinClass()
             });
             keel::Array<keel::usize> lin(mr);
             keel::Array<keel::usize> outDims(mr);
-            (void)stem::cas::toolbox::build_nd_subscript_linear_indices(srcDims.as_ref(), dimIdxs.as_ref(), lin, outDims);
+            keel::discard(stem::cas::toolbox::build_nd_subscript_linear_indices(srcDims.as_ref(), dimIdxs.as_ref(), lin, outDims));
             Value sub = self.objectSubArray(lin.as_ref(), mr);
             if (outDims.size() == 2u) {
                 if (sub.dims().rows() != outDims[0] || sub.dims().cols() != outDims[1])
@@ -587,6 +617,14 @@ BuiltinClass makeSymfunBuiltinClass()
         keel::Array<Expr> subVals;
         subVals.reserve(idxArgs.size());
         eachIdx(idxArgs.size(), [&](keel::usize i) { subVals.push_back(toSymExpr(idxArgs[i], c, "symfun")); });
+        if (sp->funIsMatrix) {
+            SymMatrix out(sp->funBodyMat.rows(), sp->funBodyMat.cols(), c.zero());
+            eachGridColMajor(sp->funBodyMat.rows(), sp->funBodyMat.cols(), [&](keel::usize r, keel::usize col, keel::usize) {
+                out(r, col) = c.simplify(stem::cas::toolbox::subs_multi_rec(c, sp->funBodyMat(r, col), sp->funParams.as_ref(), subVals.as_ref()));
+            });
+            outs[0] = fromSymMatrix(ctxPtr, out, mr);
+            return;
+        }
         const Expr res = stem::cas::toolbox::subs_multi_rec(c, sp->expr, sp->funParams.as_ref(), subVals.as_ref());
         outs[0] = fromSymExpr(ctxPtr, c.simplify(res), mr);
     };

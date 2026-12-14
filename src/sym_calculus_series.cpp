@@ -180,7 +180,7 @@ Value limit(const Value &f, const Value &a, const Value &b, const Value &dirVal,
     const stem::cas::LimitResult res = (dir == 0) ? stem::cas::limit(ctx, expr, var, x0)
                                                   : stem::cas::limit_one_sided(ctx, expr, var, x0, dir);
     if (res.is_divergent())
-        return detail::fromSymExpr(ctxPtr, ctx.symbol("inf"), mr);
+        return detail::fromSymExpr(ctxPtr, !res.value.is_null() ? res.value : ctx.symbol("inf"), mr);
     if (!res.is_proved())
         detail::casFail("nk:limit:unevaluated",
                         keel::format("limit: could not determine symbolic limit ({})", res.reason));
@@ -283,32 +283,90 @@ Value mtaylor(const Value &f, const Value &varsVal, const Value &a, const Value 
     return detail::fromSymExpr(ctxPtr, *out, mr);
 }
 
-void pade(const Value &fVal, const Value &varVal, const Value &x0Val,
-          const Value &orderM, const Value &orderN, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+void pade(const Value &fVal, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
+    argcheck::checkNargin(1u + opts.size(), 1u, 10u, "pade");
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &ctx = *ctxPtr;
     const detail::Expr f = detail::toSymExpr(fVal, ctx, "pade");
-    const detail::Expr var = varVal.isUnset() ? detail::defaultSymVar(ctx, fVal) : detail::toSymExpr(varVal, ctx, "pade");
-    const detail::Expr x0 = x0Val.isUnset() ? ctx.zero() : detail::toSymExpr(x0Val, ctx, "pade");
+    detail::Expr var = detail::defaultSymVar(ctx, fVal);
+    detail::Expr x0 = ctx.zero();
     keel::i32 m = 3, n = 3;
-    if (!orderN.isUnset()) {
-        m = keel::as<keel::i32>(orderM.toScalar());
-        n = keel::as<keel::i32>(orderN.toScalar());
-    } else if (!orderM.isUnset()) {
-        const keel::Array<detail::Expr> ord = detail::toSymVector(orderM, ctx, "pade");
+
+    auto isPadeKey = [](const Value &v) noexcept -> bool {
+        if (!v.isText())
+            return false;
+        const keel::StringRef s = v.asStringRef();
+        return s.equals_ignore_ascii_case("order") ||
+               s.equals_ignore_ascii_case("expansionpoint") ||
+               s.equals_ignore_ascii_case("ordermode");
+    };
+
+    keel::usize nvStart = opts.size();
+    detail::eachIdx(opts.size(), [&](keel::usize i) {
+        if (nvStart != opts.size() || i + 1u >= opts.size())
+            return;
+        if (isPadeKey(opts[i]))
+            nvStart = i;
+    });
+
+    auto parseOrderArg = [&](const Value &ordVal) {
+        if (ordVal.isNumeric() && ordVal.isScalar()) {
+            const keel::f64 fv = ordVal.toScalar();
+            if (!keel::is_finite(fv) || keel::floor(fv) != fv || fv < 0.0)
+                detail::casFail("nk:pade:invalidOrder", "pade: order must be non-negative integer(s)");
+            m = keel::as<keel::i32>(fv);
+            n = m;
+            return;
+        }
+        const keel::Array<detail::Expr> ord = detail::toSymVector(ordVal, ctx, "pade");
         if (ord.size() == 2u) {
-            keel::f64 md = 3.0, nd = 3.0;
+            keel::f64 md = -1.0, nd = -1.0;
             if (auto r0 = ctx.eval_f64(ord[0]); r0.is_ok()) md = *r0;
             if (auto r1 = ctx.eval_f64(ord[1]); r1.is_ok()) nd = *r1;
+            if (!keel::is_finite(md) || !keel::is_finite(nd) || keel::floor(md) != md || keel::floor(nd) != nd || md < 0.0 || nd < 0.0)
+                detail::casFail("nk:pade:invalidOrder", "pade: order must be non-negative integers");
             m = keel::as<keel::i32>(md);
             n = keel::as<keel::i32>(nd);
-        } else {
-            m = keel::as<keel::i32>(orderM.toScalar());
+        } else if (ord.size() == 1u) {
+            keel::f64 md = -1.0;
+            if (auto r0 = ctx.eval_f64(ord[0]); r0.is_ok()) md = *r0;
+            if (!keel::is_finite(md) || keel::floor(md) != md || md < 0.0)
+                detail::casFail("nk:pade:invalidOrder", "pade: order must be a non-negative integer");
+            m = keel::as<keel::i32>(md);
             n = m;
+        } else {
+            detail::casFail("nk:pade:invalidOrder", "pade: 'Order' must have 1 or 2 elements");
         }
+    };
+
+    if (nvStart >= 1u)
+        var = detail::toSymExpr(opts[0], ctx, "pade");
+    if (nvStart >= 2u)
+        x0 = detail::toSymExpr(opts[1], ctx, "pade");
+    if (nvStart == 3u)
+        parseOrderArg(opts[2]);
+    else if (nvStart >= 4u) {
+        const keel::f64 mf = opts[2].toScalar();
+        const keel::f64 nf = opts[3].toScalar();
+        if (mf < 0.0 || nf < 0.0)
+            detail::casFail("nk:pade:invalidOrder", "pade: order must be non-negative integers");
+        m = keel::as<keel::i32>(mf);
+        n = keel::as<keel::i32>(nf);
     }
+
+    static constexpr keel::StringRef kPadeOpts[] = {"order", "expansionpoint", "ordermode"};
+    argcheck::forEachNvPair(opts, nvStart, keel::ArrayRef<keel::StringRef>(kPadeOpts),
+                            "pade", "numkit:pade:unknownOption",
+                            [&](keel::usize hit, const Value &val) {
+        if (hit == 0u) {
+            parseOrderArg(val);
+        } else if (hit == 1u) {
+            x0 = detail::toSymExpr(val, ctx, "pade");
+        }
+    });
+
     const stem::cas::PadeResult res = stem::cas::pade(ctx, f, var, x0, m, n);
     if (!res.is_proved())
         detail::casFail("nk:pade:failed", keel::format("pade: could not construct Pade approximant ({})", res.reason));
@@ -326,10 +384,10 @@ void pade(const Value &fVal, const Value &varVal, const Value &x0Val,
     }
 }
 
-Value pade(const Value &f, const Value &var, const Value &x0, const Value &orderM, const Value &orderN, keel::Allocator *mr)
+Value pade(const Value &f, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
     Value out;
-    pade(f, var, x0, orderM, orderN, keel::MutArrayRef<Value>(&out, 1u), mr);
+    pade(f, opts, keel::MutArrayRef<Value>(&out, 1u), mr);
     return out;
 }
 
@@ -408,9 +466,127 @@ Value legendreP(const Value &n, const Value &x, keel::Allocator *mr) { return de
 Value chebyshevT(const Value &n, const Value &x, keel::Allocator *mr) { return detail::symElemFunc2("chebyshevT", n, x, mr); }
 Value chebyshevU(const Value &n, const Value &x, keel::Allocator *mr) { return detail::symElemFunc2("chebyshevU", n, x, mr); }
 Value hermiteH(const Value &n, const Value &x, keel::Allocator *mr) { return detail::symElemFunc2("hermiteH", n, x, mr); }
-Value laguerreL(const Value &n, const Value &x, keel::Allocator *mr) { return detail::symElemFunc2("laguerreL", n, x, mr); }
+Value laguerreL(const Value &n, const Value &a, const Value &x, keel::Allocator *mr)
+{
+    if (x.isUnset())
+        return detail::symElemFunc2("laguerreL", n, a, mr);
+    mr = detail::resolveMr(mr);
+    auto ctxPtr = detail::defaultCtx();
+    detail::Ctx &c = *ctxPtr;
+    const detail::SymMatrix N = detail::toSymMatrix(n, c, "laguerreL");
+    const detail::SymMatrix A = detail::toSymMatrix(a, c, "laguerreL");
+    const detail::SymMatrix X = detail::toSymMatrix(x, c, "laguerreL");
+    const keel::usize rows = keel::max(N.rows(), keel::max(A.rows(), X.rows()));
+    const keel::usize cols = keel::max(N.cols(), keel::max(A.cols(), X.cols()));
+    auto pick = [&](const detail::SymMatrix &M, keel::usize r, keel::usize col) {
+        return (M.rows() == 1u && M.cols() == 1u) ? M(0u, 0u) : M(r, col);
+    };
+    if ((N.rows() != 1u || N.cols() != 1u) && (N.rows() != rows || N.cols() != cols))
+        detail::casFail("nk:laguerreL:dimMismatch", "laguerreL: dimensions must agree");
+    if ((A.rows() != 1u || A.cols() != 1u) && (A.rows() != rows || A.cols() != cols))
+        detail::casFail("nk:laguerreL:dimMismatch", "laguerreL: dimensions must agree");
+    if ((X.rows() != 1u || X.cols() != 1u) && (X.rows() != rows || X.cols() != cols))
+        detail::casFail("nk:laguerreL:dimMismatch", "laguerreL: dimensions must agree");
+    detail::SymMatrix out(rows, cols, c.zero());
+    detail::eachGridColMajor(rows, cols, [&](keel::usize r, keel::usize col, keel::usize) {
+        out(r, col) = c.func("laguerreL", {pick(N, r, col), pick(A, r, col), pick(X, r, col)});
+    });
+    return detail::fromSymMatrix(ctxPtr, out, mr);
+}
+
 Value heaviside(const Value &x, keel::Allocator *mr) { return detail::symElemFunc1("heaviside", x, mr); }
-Value dirac(const Value &x, keel::Allocator *mr) { return detail::symElemFunc1("dirac", x, mr); }
-Value zeta(const Value &x, keel::Allocator *mr) { return detail::symElemFunc1("zeta", x, mr); }
+
+namespace {
+
+keel::i64 validateNonNegIntOrderArg(const Value &v, detail::Ctx &c, keel::StringRef fnName)
+{
+    keel::f64 kv = 0.0;
+    if (v.isNumeric() || v.isLogical()) {
+        if (!v.isScalar() || v.isComplex())
+            detail::casFail(keel::format("nk:{}:invalidOrder", fnName),
+                            keel::format("{}: order must be a non-negative integer scalar", fnName));
+        kv = v.toScalar();
+    } else {
+        const detail::Expr ke = detail::toSymExpr(v, c, fnName);
+        auto res = c.eval_f64(ke);
+        if (!res.is_ok())
+            return -2; // symbolic order
+        kv = *res;
+    }
+    if (!keel::is_finite(kv) || keel::floor(kv) != kv || kv < 0.0)
+        detail::casFail(keel::format("nk:{}:invalidOrder", fnName),
+                        keel::format("{}: order must be a non-negative integer", fnName));
+    return keel::as<keel::i64>(kv);
+}
+
+template <typename EvalFn>
+Value mapNumericSpecialDouble(const Value &v, EvalFn &&fn, keel::Allocator *mr)
+{
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto dv = v.viewDouble(scratch);
+    Value out = Value::forDimsUninit(v.dims(), ValueType::DOUBLE, mr);
+    keel::f64 *dst = out.doubleDataMut();
+    detail::eachIdx(dv.size(), [&](keel::usize i) { dst[i] = fn(dv[i]); });
+    return out;
+}
+
+} // namespace
+
+Value dirac(const Value &a, const Value &b, keel::Allocator *mr)
+{
+    mr = detail::resolveMr(mr);
+    auto ctxPtr = detail::defaultCtx();
+    detail::Ctx &c = *ctxPtr;
+    if (b.isUnset()) {
+        if (!detail::isSymValue(a) && (a.isNumeric() || a.isLogical())) {
+            return mapNumericSpecialDouble(a, [](keel::f64 xv) noexcept -> keel::f64 {
+                if (keel::is_nan(xv)) return keel::kNaN;
+                return (xv == 0.0) ? keel::kInf : 0.0;
+            }, mr);
+        }
+        return detail::symElemFunc1("dirac", a, mr);
+    }
+    const keel::i64 kOrd = validateNonNegIntOrderArg(a, c, "dirac");
+    if (!detail::isSymValue(a) && !detail::isSymValue(b) &&
+        (a.isNumeric() || a.isLogical()) && (b.isNumeric() || b.isLogical())) {
+        return mapNumericSpecialDouble(b, [kOrd](keel::f64 xv) noexcept -> keel::f64 {
+            if (keel::is_nan(xv)) return keel::kNaN;
+            if (xv == 0.0) return (kOrd == 0) ? keel::kInf : keel::kNaN;
+            return 0.0;
+        }, mr);
+    }
+    return detail::symElemFunc2("dirac", a, b, mr);
+}
+
+Value zeta(const Value &a, const Value &b, keel::Allocator *mr)
+{
+    mr = detail::resolveMr(mr);
+    auto ctxPtr = detail::defaultCtx();
+    detail::Ctx &c = *ctxPtr;
+    if (b.isUnset()) {
+        if (!detail::isSymValue(a) && (a.isNumeric() || a.isLogical())) {
+            return mapNumericSpecialDouble(a, [](keel::f64 sv) -> keel::f64 {
+                if (sv == 1.0) return keel::kInf;
+                keel::f64 out = keel::kNaN;
+                if (!stem::cas::eval_zeta_double(sv, out))
+                    return keel::kNaN;
+                return out;
+            }, mr);
+        }
+        return detail::symElemFunc1("zeta", a, mr);
+    }
+    const keel::i64 nOrd = validateNonNegIntOrderArg(a, c, "zeta");
+    if (!detail::isSymValue(a) && !detail::isSymValue(b) &&
+        (a.isNumeric() || a.isLogical()) && (b.isNumeric() || b.isLogical())) {
+        const keel::i32 ni = (nOrd >= 0) ? keel::as<keel::i32>(nOrd) : -1;
+        return mapNumericSpecialDouble(b, [ni](keel::f64 sv) -> keel::f64 {
+            keel::f64 out = keel::kNaN;
+            if (ni < 0 || !stem::cas::eval_zeta_deriv_double(ni, sv, out))
+                return keel::kNaN;
+            return out;
+        }, mr);
+    }
+    return detail::symElemFunc2("zeta", a, b, mr);
+}
 
 } // namespace numkit::cas

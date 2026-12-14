@@ -38,12 +38,60 @@ Value sym(const Value &x, const Value &flag, keel::Allocator *mr)
 
     if (!flag.isUnset()) {
         if (flag.isText()) {
-            const keel::String domStr = flag.toString();
+            const keel::String rawFlag = stem::cas::toolbox::to_lower_ascii(stem::cas::toolbox::trim_ascii(flag.toString()));
+            if (x.isNumeric() || x.isLogical()) {
+                const keel::StringRef fl = rawFlag.as_ref();
+                if (fl != "r" && fl != "d" && fl != "f" && fl != "e") {
+                    detail::casFail("nk:sym:invalidFlag",
+                                    keel::format("sym: unknown conversion flag '{}'", rawFlag));
+                }
+                const char mode = fl[0];
+                if (x.isScalar()) {
+                    detail::Expr res;
+                    stem::cas::toolbox::ToolboxStatus st;
+                    if (x.isComplex()) {
+                        const keel::c64 z = x.toComplexScalar();
+                        detail::Expr re, im;
+                        if (!stem::cas::toolbox::double_to_sym_expr_mode(c, z.re, mode, gCasDigits, re, st) ||
+                            !stem::cas::toolbox::double_to_sym_expr_mode(c, z.im, mode, gCasDigits, im, st))
+                            detail::casFailStatus("sym", st);
+                        res = (z.im == 0.0) ? re : c.add({re, c.mul({im, c.symbol("I")})});
+                    } else {
+                        if (!stem::cas::toolbox::double_to_sym_expr_mode(c, x.toScalar(), mode, gCasDigits, res, st))
+                            detail::casFailStatus("sym", st);
+                    }
+                    return detail::fromSymExpr(ctxPtr, res, mr);
+                }
+                const detail::SymMatrix baseMat = detail::toSymMatrix(x, c, "sym");
+                detail::SymMatrix outMat(baseMat.rows(), baseMat.cols(), c.zero());
+                keel::ArenaTemp scratch = keel::get_scratch(mr);
+                if (x.isComplex()) {
+                    const auto cv = x.viewComplex(scratch);
+                    detail::eachGridColMajor(baseMat.rows(), baseMat.cols(), [&](keel::usize r, keel::usize col, keel::usize lin) {
+                        detail::Expr re, im;
+                        stem::cas::toolbox::ToolboxStatus st;
+                        if (!stem::cas::toolbox::double_to_sym_expr_mode(c, cv[lin].re, mode, gCasDigits, re, st) ||
+                            !stem::cas::toolbox::double_to_sym_expr_mode(c, cv[lin].im, mode, gCasDigits, im, st))
+                            detail::casFailStatus("sym", st);
+                        outMat(r, col) = (cv[lin].im == 0.0) ? re : c.add({re, c.mul({im, c.symbol("I")})});
+                    });
+                } else {
+                    const auto dv = x.viewDouble(scratch);
+                    detail::eachGridColMajor(baseMat.rows(), baseMat.cols(), [&](keel::usize r, keel::usize col, keel::usize lin) {
+                        detail::Expr elem;
+                        stem::cas::toolbox::ToolboxStatus st;
+                        if (!stem::cas::toolbox::double_to_sym_expr_mode(c, dv[lin], mode, gCasDigits, elem, st))
+                            detail::casFailStatus("sym", st);
+                        outMat(r, col) = elem;
+                    });
+                }
+                return detail::fromSymMatrix(ctxPtr, outMat, mr);
+            }
             stem::cas::AssumeDomain dom = stem::cas::AssumeDomain::Any;
             bool isClr = false;
-            if (!stem::cas::toolbox::parse_assume_domain(domStr, dom, isClr)) {
+            if (!stem::cas::toolbox::parse_assume_domain(rawFlag, dom, isClr)) {
                 detail::casFail("nk:sym:invalidAssumption",
-                                keel::format("sym: unknown assumption '{}'", domStr));
+                                keel::format("sym: unknown assumption '{}'", rawFlag));
             }
             Value out = sym(x, Value(), mr);
             keel::Array<keel::String> symsFound;
@@ -109,7 +157,7 @@ Value symfun(const Value &formulaVal, const Value &var1, keel::ArrayRef<Value> o
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &c = *ctxPtr;
-    const detail::Expr body = detail::toSymExpr(formulaVal, c, "symfun");
+    const detail::SymMatrix bodyMat = detail::toSymMatrix(formulaVal, c, "symfun");
     keel::Array<detail::Expr> params;
     auto pushVars = [&](const Value &v) {
         keel::Array<detail::Expr> part = detail::toSymVector(v, c, "symfun");
@@ -125,7 +173,7 @@ Value symfun(const Value &formulaVal, const Value &var1, keel::ArrayRef<Value> o
     detail::eachIdx(opts.size(), [&](keel::usize i) { pushVars(opts[i]); });
     if (params.empty())
         detail::casFail("nk:symfun:invalidInput", "symfun: at least one input variable is required");
-    return detail::fromSymfunExpr(ctxPtr, body, params.as_ref(), mr);
+    return detail::fromSymfunMatrix(ctxPtr, bodyMat, params.as_ref(), mr);
 }
 
 void syms(const Value &arg1, keel::ArrayRef<Value> opts, PluginContext *ctx, keel::Allocator *mr)
@@ -169,7 +217,16 @@ Value formula(const Value &f, keel::Allocator *mr)
 {
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
-    return detail::fromSymExpr(ctxPtr, detail::toSymExpr(f, *ctxPtr, "formula"), mr);
+    if (detail::isSymfunValue(f)) {
+        const ObjectState *st = f.objectStateConst();
+        if (st && st->native) {
+            const auto *sp = static_cast<const detail::SymPayload *>(st->native.get());
+            if (sp->funIsMatrix)
+                return detail::fromSymMatrix(ctxPtr, sp->funBodyMat, mr);
+            return detail::fromSymExpr(ctxPtr, sp->expr, mr);
+        }
+    }
+    return detail::fromSymMatrix(ctxPtr, detail::toSymMatrix(f, *ctxPtr, "formula"), mr);
 }
 
 Value argnames(const Value &f, keel::Allocator *mr)
@@ -208,18 +265,45 @@ Value rhs(const Value &eq, keel::Allocator *mr)
     detail::casFail("nk:rhs:notEquation", "rhs: argument must be a symbolic equation or inequality");
 }
 
-Value isAlways(const Value &cond, keel::Allocator *mr)
+Value isAlways(const Value &cond, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
     mr = detail::resolveMr(mr);
+    stem::cas::toolbox::TriBool unknownPolicy = stem::cas::toolbox::TriBool::False;
+    bool errorOnUnknown = false;
+    static constexpr keel::StringRef kIsAlwaysOpts[] = {"unknown"};
+    argcheck::forEachNvPair(opts, 0u, keel::ArrayRef<keel::StringRef>(kIsAlwaysOpts),
+                            "isAlways", "numkit:isAlways:unknownOption",
+                            [&](keel::usize, const Value &val) {
+        if (!val.isText())
+            detail::casFail("nk:isAlways:invalidUnknownOption",
+                            "isAlways: 'Unknown' option must be 'false', 'true', or 'error'");
+        const keel::String s = stem::cas::toolbox::to_lower_ascii(stem::cas::toolbox::trim_ascii(val.toString()));
+        if (s.as_ref() == "false") {
+            unknownPolicy = stem::cas::toolbox::TriBool::False;
+            errorOnUnknown = false;
+        } else if (s.as_ref() == "true") {
+            unknownPolicy = stem::cas::toolbox::TriBool::True;
+            errorOnUnknown = false;
+        } else if (s.as_ref() == "error") {
+            errorOnUnknown = true;
+        } else {
+            detail::casFail("nk:isAlways:invalidUnknownOption",
+                            keel::format("isAlways: invalid 'Unknown' value '{}'", s));
+        }
+    });
+
     if (cond.isLogical())
         return cond;
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &c = *ctxPtr;
     detail::SymMatrix m = detail::toSymMatrix(cond, c, "isAlways");
-    if (m.rows() == 1u && m.cols() == 1u)
-        return Value::logicalScalar(stem::cas::toolbox::expr_is_always(c, m(0u, 0u)), mr);
     Value out = Value::matrix(m.rows(), m.cols(), ValueType::LOGICAL, mr);
-    stem::cas::toolbox::matrix_is_always(c, m, keel::MutArrayRef<keel::u8>(out.logicalDataMut(), out.numel()));
+    stem::cas::toolbox::ToolboxStatus st;
+    if (!stem::cas::toolbox::matrix_is_always_tri(
+            c, m, unknownPolicy, errorOnUnknown,
+            keel::MutArrayRef<keel::u8>(out.logicalDataMut(), out.numel()), st)) {
+        detail::casFailStatus("isAlways", st);
+    }
     return out;
 }
 
@@ -229,16 +313,32 @@ Value matlabFunction(const Value &f, keel::ArrayRef<Value> opts, PluginContext *
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &c = *ctxPtr;
-    detail::SymMatrix m = detail::toSymMatrix(f, c, "matlabFunction");
+    keel::Array<detail::SymMatrix> mats;
+    mats.push_back(detail::toSymMatrix(f, c, "matlabFunction"));
+
+    keel::usize nvStart = 0u;
+    bool sawText = false;
+    detail::eachIdx(opts.size(), [&](keel::usize i) {
+        if (sawText)
+            return;
+        if (opts[i].isText()) {
+            sawText = true;
+            return;
+        }
+        mats.push_back(detail::toSymMatrix(opts[i], c, "matlabFunction"));
+        nvStart = i + 1u;
+    });
 
     bool hasVars = false;
     Value varsArg;
-    static constexpr keel::StringRef kMatFunOpts[] = {"vars"};
-    argcheck::forEachNvPair(opts, 0u, keel::ArrayRef<keel::StringRef>(kMatFunOpts),
+    static constexpr keel::StringRef kMatFunOpts[] = {"vars", "outputs", "optimize", "sparse"};
+    argcheck::forEachNvPair(opts, nvStart, keel::ArrayRef<keel::StringRef>(kMatFunOpts),
                             "matlabFunction", "numkit:matlabFunction:unknownOption",
-                            [&](keel::usize, const Value &val) {
-                                hasVars = true;
-                                varsArg = val;
+                            [&](keel::usize hit, const Value &val) {
+                                if (hit == 0u) {
+                                    hasVars = true;
+                                    varsArg = val;
+                                }
                             });
 
     keel::Array<keel::String> paramNames;
@@ -266,7 +366,7 @@ Value matlabFunction(const Value &f, keel::ArrayRef<Value> opts, PluginContext *
                     paramNames.push_back(keel::String::from(c.symbol_name(v)));
             });
         }
-    } else if (detail::isSymfunValue(f)) {
+    } else if (detail::isSymfunValue(f) && mats.size() == 1u) {
         const ObjectState *st = f.objectStateConst();
         if (st && st->native) {
             const auto *sp = static_cast<const detail::SymPayload *>(st->native.get());
@@ -276,13 +376,16 @@ Value matlabFunction(const Value &f, keel::ArrayRef<Value> opts, PluginContext *
             });
         }
     } else {
-        detail::eachGridColMajor(m.rows(), m.cols(), [&](keel::usize r, keel::usize col, keel::usize) {
-            stem::cas::toolbox::collect_symbols_rec(c, m(r, col), paramNames);
+        detail::eachIdx(mats.size(), [&](keel::usize mi) {
+            const auto &m = mats[mi];
+            detail::eachGridColMajor(m.rows(), m.cols(), [&](keel::usize r, keel::usize col, keel::usize) {
+                stem::cas::toolbox::collect_symbols_rec(c, m(r, col), paramNames);
+            });
         });
     }
 
-    const keel::String src = stem::cas::toolbox::format_vectorized_function_source(
-        c, m, paramNames.as_ref(), vecFrom.as_ref(), vecTo.as_ref());
+    const keel::String src = stem::cas::toolbox::format_vectorized_multi_function_source(
+        c, mats.as_mut_ref(), paramNames.as_ref(), vecFrom.as_ref(), vecTo.as_ref());
     if (ctx) {
         if (const ExternalFunc *s2f = ctx->findExternal("str2func")) {
             Value sargs[1] = {Value::fromString(src.as_ref(), mr)};
@@ -343,18 +446,25 @@ Value assumptions(const Value &x, keel::Allocator *mr)
     case stem::cas::AssumeDomain::NonNegative: return Value::fromString("nonnegative", mr);
     case stem::cas::AssumeDomain::Integer:     return Value::fromString("integer", mr);
     case stem::cas::AssumeDomain::Any:
-    default:                                   return Value::fromString("any", mr);
+    default:
+        if (c.has_bound(c.symbol_name(e)))
+            return Value::fromString("real", mr);
+        return detail::fromSymVector(ctxPtr, {}, /*column=*/false, mr);
     }
 }
 
 Value vpa(const Value &x, const Value &d, keel::Allocator *mr)
 {
-    if (!d.isUnset())
-        argcheck::expectedPositiveInteger(argcheck::expectedReal(d, 2u, "d", "vpa"), 2u, "d", "vpa");
+    keel::i32 prec = gCasDigits;
+    if (!d.isUnset()) {
+        const keel::f64 dv = argcheck::expectedPositiveInteger(
+            argcheck::expectedReal(d, 2u, "d", "vpa"), 2u, "d", "vpa");
+        prec = keel::as<keel::i32>(dv);
+    }
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &c = *ctxPtr;
     return detail::mapSymUnary(x, c, [&](detail::Expr e) {
-        return stem::cas::toolbox::vpa_eval_expr(c, e);
+        return stem::cas::toolbox::vpa_eval_expr(c, e, prec);
     }, mr, "vpa");
 }
 
@@ -388,14 +498,20 @@ Value latex(const Value &x, keel::Allocator *mr)
 {
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
-    return Value::fromString(stem::cas::to_latex(*ctxPtr, detail::toSymExpr(x, *ctxPtr, "latex")), mr);
+    const detail::SymMatrix m = detail::toSymMatrix(x, *ctxPtr, "latex");
+    return Value::fromString(stem::cas::toolbox::format_latex_matrix(*ctxPtr, m), mr);
 }
 
-Value ccode(const Value &x, keel::Allocator *mr)
+Value ccode(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
+    static constexpr keel::StringRef kCcodeOpts[] = {"file", "comments", "optimize"};
+    argcheck::forEachNvPair(opts, 0u, keel::ArrayRef<keel::StringRef>(kCcodeOpts),
+                            "ccode", "numkit:ccode:unknownOption",
+                            [](keel::usize, const Value &) {});
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
-    return Value::fromString(stem::cas::to_c_code(*ctxPtr, detail::toSymExpr(x, *ctxPtr, "ccode")), mr);
+    const detail::SymMatrix m = detail::toSymMatrix(x, *ctxPtr, "ccode");
+    return Value::fromString(stem::cas::toolbox::format_ccode_matrix(*ctxPtr, m), mr);
 }
 
 void pretty(const Value &x, PluginContext *ctx, keel::MutArrayRef<Value> outs, keel::Allocator *mr)

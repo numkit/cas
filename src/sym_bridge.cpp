@@ -2,6 +2,7 @@
 #include "cas_internal.hpp"
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/object.hpp>
+#include <numkit/value/cell_ops.hpp>
 
 namespace numkit::cas::detail {
 
@@ -193,7 +194,7 @@ SymMatrix toSymMatrix(const Value &v, Ctx &c, keel::StringRef fnName)
         const keel::usize cols = v.dims().cols();
         SymMatrix M(rows, cols, c.zero());
         eachGridColMajor(rows, cols, [&](keel::usize r, keel::usize col, keel::usize k) {
-            M(r, col) = toSymExpr(v.cellAt(k), c, fnName);
+            M(r, col) = toSymExpr(numkit::cells::at(v, k), c, fnName);
         });
         return M;
     }
@@ -206,7 +207,7 @@ keel::Array<Expr> toSymVector(const Value &v, Ctx &c, keel::StringRef fnName)
     if (v.isCell()) {
         keel::Array<Expr> out;
         out.reserve(v.numel());
-        eachIdx(v.numel(), [&](keel::usize i) { out.push_back(toSymExpr(v.cellAt(i), c, fnName)); });
+        eachIdx(v.numel(), [&](keel::usize i) { out.push_back(toSymExpr(numkit::cells::at(v, i), c, fnName)); });
         return out;
     }
     SymMatrix M = toSymMatrix(v, c, fnName);

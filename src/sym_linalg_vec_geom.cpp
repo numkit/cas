@@ -4,6 +4,7 @@
 #include <stem/cas/core/simplify.h>
 #include <stem/cas/integrate/ratint.h>
 #include <stem/cas/toolbox/algebra_calc.h>
+#include <numkit/value/cell_ops.hpp>
 
 namespace numkit::cas {
 
@@ -559,9 +560,9 @@ Value christoffel(const Value &g, const Value &coords, keel::Allocator *mr)
         detail::casFail("nk:christoffel:failed", keel::format("christoffel: {}", res.reason));
     Value s = Value::structure(mr);
     s.field("inverseMetric") = detail::fromSymMatrix(ctxPtr, res.inverse_metric, mr);
-    Value gammaCell = Value::cell(1u, res.second_kind.size(), mr);
+    Value gammaCell = cells::create(1u, res.second_kind.size(), mr);
     detail::eachIdx(res.second_kind.size(), [&](keel::usize k) {
-        gammaCell.cellAt(k) = detail::fromSymMatrix(ctxPtr, res.second_kind[k], mr);
+        cells::atMut(gammaCell, k) = detail::fromSymMatrix(ctxPtr, res.second_kind[k], mr);
     });
     s.field("secondKind") = keel::move(gammaCell);
     return s;

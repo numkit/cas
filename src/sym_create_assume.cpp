@@ -6,6 +6,7 @@
 #include <stem/cas/toolbox/algebra_calc.h>
 #include <stem/cas/toolbox/syms_decl.h>
 #include <numkit/value/object.hpp>
+#include <numkit/value/cell_ops.hpp>
 
 namespace numkit::cas {
 
@@ -348,7 +349,7 @@ Value matlabFunction(const Value &f, keel::ArrayRef<Value> opts, PluginContext *
     if (hasVars) {
         if (varsArg.isCell()) {
             detail::eachIdx(varsArg.numel(), [&](keel::usize i) {
-                keel::Array<detail::Expr> ev = detail::toSymVector(varsArg.cellAt(i), c, "matlabFunction");
+                keel::Array<detail::Expr> ev = detail::toSymVector(cells::at(varsArg, i), c, "matlabFunction");
                 if (ev.size() == 1u && c.kind(ev[0]) == detail::NodeKind::Symbol) {
                     paramNames.push_back(keel::String::from(c.symbol_name(ev[0])));
                 } else {

@@ -5,6 +5,7 @@
 #include <stem/cas/poly/zassenhaus.h>
 #include <stem/cas/toolbox/algebra_calc.h>
 #include <numkit/value/value_factory.hpp>
+#include <keel/array.h>
 
 namespace numkit::cas {
 

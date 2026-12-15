@@ -3,6 +3,7 @@
 #include <keel/core.h>
 #include <keel/math.h>
 #include <keel/time.h>
+#include <keel/array.h>
 #include "corpus_runner.hpp"
 
 #include "cli_parse.hpp"

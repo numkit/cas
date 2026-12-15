@@ -6,6 +6,7 @@
 #include <numkit/value/subscripts.hpp>
 #include <numkit/value/tensor_ops.hpp>
 #include <numkit/value/object.hpp>
+#include <keel/array.h>
 
 namespace numkit::cas::detail {
 

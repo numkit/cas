@@ -6,6 +6,7 @@
 #include <stem/cas/toolbox/algebra_calc.h>
 #include <numkit/value/cell_ops.hpp>
 #include <numkit/value/struct_ops.hpp>
+#include <keel/array.h>
 
 namespace numkit::cas {
 
@@ -165,7 +166,7 @@ void rref(const Value &a, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
     if (outs.size() >= 2u) {
         const auto &pivots = rrefRes->pivot_cols;
         Value jb = Value::matrix(1u, pivots.size(), ValueType::DOUBLE, mr);
-        stem::cas::toolbox::rref_pivots_to_f64(pivots.as_ref(), keel::MutArrayRef<keel::f64>(jb.doubleDataMut(), pivots.size()));
+        stem::cas::toolbox::rref_pivots_to_f64(pivots.as_ref(), keel::MutArrayRef<keel::f64>(jb.dataMut<keel::f64>(), pivots.size()));
         outs[1] = keel::move(jb);
     }
 }

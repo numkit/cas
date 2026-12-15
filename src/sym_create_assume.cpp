@@ -7,6 +7,7 @@
 #include <stem/cas/toolbox/syms_decl.h>
 #include <numkit/value/object.hpp>
 #include <numkit/value/cell_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::cas {
 
@@ -68,7 +69,7 @@ Value sym(const Value &x, const Value &flag, keel::Allocator *mr)
                 detail::SymMatrix outMat(baseMat.rows(), baseMat.cols(), c.zero());
                 keel::ArenaTemp scratch = keel::get_scratch(mr);
                 if (x.isComplex()) {
-                    const auto cv = x.viewComplex(scratch);
+                    const auto cv = coerce::viewComplex(x, scratch);
                     detail::eachGridColMajor(baseMat.rows(), baseMat.cols(), [&](keel::usize r, keel::usize col, keel::usize lin) {
                         detail::Expr re, im;
                         stem::cas::toolbox::ToolboxStatus st;
@@ -78,7 +79,7 @@ Value sym(const Value &x, const Value &flag, keel::Allocator *mr)
                         outMat(r, col) = (cv[lin].im == 0.0) ? re : c.add({re, c.mul({im, c.symbol("I")})});
                     });
                 } else {
-                    const auto dv = x.viewDouble(scratch);
+                    const auto dv = coerce::viewDouble(x, scratch);
                     detail::eachGridColMajor(baseMat.rows(), baseMat.cols(), [&](keel::usize r, keel::usize col, keel::usize lin) {
                         detail::Expr elem;
                         stem::cas::toolbox::ToolboxStatus st;
@@ -116,7 +117,7 @@ Value sym(const Value &x, const Value &flag, keel::Allocator *mr)
                 cols = keel::as<keel::usize>(n);
             } else if (flag.numel() == 2u) {
                 keel::ArenaTemp scratch = keel::get_scratch(mr);
-                const auto dv = flag.viewDouble(scratch);
+                const auto dv = coerce::viewDouble(flag, scratch);
                 const keel::i32 r = keel::as<keel::i32>(dv[0]);
                 const keel::i32 col = keel::as<keel::i32>(dv[1]);
                 if (r < 0 || col < 0)
@@ -303,7 +304,7 @@ Value isAlways(const Value &cond, keel::ArrayRef<Value> opts, keel::Allocator *m
     stem::cas::toolbox::ToolboxStatus st;
     if (!stem::cas::toolbox::matrix_is_always_tri(
             c, m, unknownPolicy, errorOnUnknown,
-            keel::MutArrayRef<keel::u8>(out.logicalDataMut(), out.numel()), st)) {
+            keel::MutArrayRef<keel::u8>(out.logicalSpanMut().data(), out.numel()), st)) {
         detail::casFailStatus("isAlways", st);
     }
     return out;

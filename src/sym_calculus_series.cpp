@@ -6,6 +6,7 @@
 #include <stem/cas/integrate/ratint.h>
 #include <stem/cas/toolbox/algebra_calc.h>
 #include <numkit/value/object.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::cas {
 
@@ -524,9 +525,9 @@ template <typename EvalFn>
 Value mapNumericSpecialDouble(const Value &v, EvalFn &&fn, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto dv = v.viewDouble(scratch);
+    const auto dv = coerce::viewDouble(v, scratch);
     Value out = Value::forDimsUninit(v.dims(), ValueType::DOUBLE, mr);
-    keel::f64 *dst = out.doubleDataMut();
+    keel::f64 *dst = out.dataMut<keel::f64>();
     detail::eachIdx(dv.size(), [&](keel::usize i) { dst[i] = fn(dv[i]); });
     return out;
 }

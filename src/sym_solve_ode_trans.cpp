@@ -14,6 +14,7 @@
 #include <stem/cas/transform/ztrans.h>
 #include <numkit/value/object.hpp>
 #include <numkit/value/struct_ops.hpp>
+#include <keel/array.h>
 
 namespace numkit::cas {
 

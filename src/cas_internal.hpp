@@ -17,6 +17,7 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/object.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::cas::detail {
 
@@ -139,10 +140,10 @@ template <typename UnaryFn>
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         stem::cas::toolbox::ToolboxStatus ts;
         if (v.isComplex()) {
-            if (!stem::cas::toolbox::complexes_to_sym_exprs(c, v.viewComplex(scratch), elems, ts))
+            if (!stem::cas::toolbox::complexes_to_sym_exprs(c, numkit::coerce::viewComplex(v, scratch), elems, ts))
                 casFailStatus(fnName, ts);
         } else {
-            if (!stem::cas::toolbox::doubles_to_sym_exprs(c, v.viewDouble(scratch), elems, ts))
+            if (!stem::cas::toolbox::doubles_to_sym_exprs(c, numkit::coerce::viewDouble(v, scratch), elems, ts))
                 casFailStatus(fnName, ts);
         }
         if (v.isScalar() && elems.size() == 1u)

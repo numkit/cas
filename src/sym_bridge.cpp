@@ -3,6 +3,7 @@
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/object.hpp>
 #include <numkit/value/cell_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::cas::detail {
 
@@ -170,10 +171,10 @@ SymMatrix toSymMatrix(const Value &v, Ctx &c, keel::StringRef fnName)
         keel::ArenaTemp scratch = keel::get_scratch();
         ToolboxStatus ts;
         if (v.isComplex()) {
-            if (!complexes_to_sym_exprs(c, v.viewComplex(scratch), elems, ts))
+            if (!complexes_to_sym_exprs(c, numkit::coerce::viewComplex(v, scratch), elems, ts))
                 casFailStatus(fnName, ts);
         } else {
-            if (!doubles_to_sym_exprs(c, v.viewDouble(scratch), elems, ts))
+            if (!doubles_to_sym_exprs(c, numkit::coerce::viewDouble(v, scratch), elems, ts))
                 casFailStatus(fnName, ts);
         }
         SymMatrix M(rows, cols, c.zero());
@@ -294,7 +295,7 @@ Value symToDouble(const Value &v, keel::Allocator *mr)
         if (v.isScalar())
             return Value::scalar(v.toScalar(), mr);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        return fromBuffer(v.dims(), v.viewDouble(scratch), ValueType::DOUBLE, mr);
+        return fromBuffer(v.dims(), numkit::coerce::viewDouble(v, scratch), ValueType::DOUBLE, mr);
     }
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;

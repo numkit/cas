@@ -5,6 +5,7 @@
 #include <stem/cas/core/simplify.h>
 #include <stem/cas/toolbox/algebra_calc.h>
 #include <stem/cas/toolbox/syms_decl.h>
+#include <numkit/value/object.hpp>
 
 namespace numkit::cas {
 
@@ -218,7 +219,7 @@ Value formula(const Value &f, keel::Allocator *mr)
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     if (detail::isSymfunValue(f)) {
-        const ObjectState *st = f.objectStateConst();
+        const ObjectState *st = objects::stateConst(f);
         if (st && st->native) {
             const auto *sp = static_cast<const detail::SymPayload *>(st->native.get());
             if (sp->funIsMatrix)
@@ -234,7 +235,7 @@ Value argnames(const Value &f, keel::Allocator *mr)
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     if (detail::isSymfunValue(f)) {
-        const ObjectState *st = f.objectStateConst();
+        const ObjectState *st = objects::stateConst(f);
         if (st && st->native) {
             const auto *sp = static_cast<const detail::SymPayload *>(st->native.get());
             return detail::fromSymVector(ctxPtr, sp->funParams.as_ref(), /*column=*/false, mr);
@@ -367,7 +368,7 @@ Value matlabFunction(const Value &f, keel::ArrayRef<Value> opts, PluginContext *
             });
         }
     } else if (detail::isSymfunValue(f) && mats.size() == 1u) {
-        const ObjectState *st = f.objectStateConst();
+        const ObjectState *st = objects::stateConst(f);
         if (st && st->native) {
             const auto *sp = static_cast<const detail::SymPayload *>(st->native.get());
             keel::for_each(sp->funParams.as_ref(), [&](detail::Expr v) {
@@ -521,7 +522,7 @@ void pretty(const Value &x, PluginContext *ctx, keel::MutArrayRef<Value> outs, k
     detail::Ctx &c = *ctxPtr;
     Value s;
     if (detail::isSymValue(x)) {
-        if (x.objectCount() == 1u && x.dims().rows() == 1u && x.dims().cols() == 1u)
+        if (objects::count(x) == 1u && x.dims().rows() == 1u && x.dims().cols() == 1u)
             s = Value::fromString(c.to_string(detail::toSymExpr(x, c, "pretty")), mr);
         else
             s = Value::fromString(detail::toSymMatrix(x, c, "pretty").to_string(c), mr);

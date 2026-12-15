@@ -116,7 +116,7 @@ template <typename UnaryFn>
     mr = resolveMr(mr);
     auto ctxPtr = defaultCtx();
     if (isSymValue(v)) {
-        const keel::usize n = v.objectCount();
+        const keel::usize n = numkit::objects::count(v);
         if (n == 0u)
             return v;
         if (n == 1u && v.dims().rows() == 1u && v.dims().cols() == 1u)
@@ -124,17 +124,17 @@ template <typename UnaryFn>
         keel::Array<keel::Arc<ObjectState>> states(mr);
         states.reserve(n);
         eachIdx(n, [&](keel::usize i) {
-            const ObjectState *st = v.objectStateAt(i);
+            const ObjectState *st = numkit::objects::stateAt(v, i);
             Expr in = (st && st->native) ? static_cast<const SymPayload *>(st->native.get())->expr : c.zero();
             auto nst = keel::make_arc_in<ObjectState>(mr, mr);
             nst->native = keel::make_arc_in<SymPayload>(mr, ctxPtr, fn(in));
             states.push_back(keel::move(nst));
         });
-        return Value::objectArray("sym", v.dims(), keel::move(states), /*isHandle=*/false, mr);
+        return numkit::objects::createArray("sym", v.dims(), keel::move(states), /*isHandle=*/false, mr);
     }
     if (v.isNumeric() || v.isLogical()) {
         if (v.isEmpty())
-            return Value::objectArray("sym", v.dims(), keel::Array<keel::Arc<ObjectState>>(mr), false, mr);
+            return numkit::objects::createArray("sym", v.dims(), keel::Array<keel::Arc<ObjectState>>(mr), false, mr);
         keel::Array<Expr> elems;
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         stem::cas::toolbox::ToolboxStatus ts;
@@ -154,7 +154,7 @@ template <typename UnaryFn>
             nst->native = keel::make_arc_in<SymPayload>(mr, ctxPtr, fn(elems[i]));
             states.push_back(keel::move(nst));
         });
-        return Value::objectArray("sym", v.dims(), keel::move(states), /*isHandle=*/false, mr);
+        return numkit::objects::createArray("sym", v.dims(), keel::move(states), /*isHandle=*/false, mr);
     }
     if (v.isText())
         return fromSymExpr(ctxPtr, fn(parseExprFlexible(c, v.toString(), fnName)), mr);

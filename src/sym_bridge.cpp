@@ -1,6 +1,7 @@
 // src/sym_bridge.cpp — Core Ctx singleton, SymPayload, and Value <-> stem::cas::Expr/SymMatrix conversion.
 #include "cas_internal.hpp"
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/object.hpp>
 
 namespace numkit::cas::detail {
 
@@ -64,12 +65,12 @@ keel::Arc<NativePayload> SymPayload::fromScalarDouble(keel::f64 v, keel::Allocat
 bool isSymValue(const Value &v) noexcept
 {
     return v.isObject()
-        && (v.objectClassNameRef() == "sym" || v.objectClassNameRef() == "symfun");
+        && (numkit::objects::classNameRef(v) == "sym" || numkit::objects::classNameRef(v) == "symfun");
 }
 
 bool isSymfunValue(const Value &v) noexcept
 {
-    return v.isObject() && v.objectClassNameRef() == "symfun";
+    return v.isObject() && numkit::objects::classNameRef(v) == "symfun";
 }
 
 Expr doubleToSymExpr(Ctx &c, keel::f64 v, keel::StringRef fnName)
@@ -102,8 +103,8 @@ Expr parseExprFlexible(Ctx &c, keel::StringRef raw, keel::StringRef fnName)
 void collectSymbolsFromValue(const Value &v, Ctx &c, keel::Array<keel::String> &out)
 {
     if (isSymValue(v)) {
-        eachIdx(v.objectCount(), [&](keel::usize i) {
-            const ObjectState *st = v.objectStateAt(i);
+        eachIdx(numkit::objects::count(v), [&](keel::usize i) {
+            const ObjectState *st = numkit::objects::stateAt(v, i);
             if (st && st->native)
                 collect_symbols_rec(c, static_cast<const SymPayload *>(st->native.get())->expr, out);
         });
@@ -123,11 +124,11 @@ Expr defaultSymVar(Ctx &c, const Value &v, keel::StringRef fallback)
 Expr toSymExpr(const Value &v, Ctx &c, keel::StringRef fnName)
 {
     if (isSymValue(v)) {
-        if (v.objectCount() != 1u) {
+        if (numkit::objects::count(v) != 1u) {
             casFail(keel::format("nk:{}:expectedScalarSym", fnName),
                     keel::format("{}: expected scalar sym expression", fnName));
         }
-        const ObjectState *st = v.objectStateConst();
+        const ObjectState *st = numkit::objects::stateConst(v);
         if (!st || !st->native)
             return c.zero();
         return static_cast<const SymPayload *>(st->native.get())->expr;
@@ -153,7 +154,7 @@ SymMatrix toSymMatrix(const Value &v, Ctx &c, keel::StringRef fnName)
         const keel::usize cols = v.dims().cols();
         SymMatrix M(rows, cols, c.zero());
         eachGridColMajor(rows, cols, [&](keel::usize r, keel::usize col, keel::usize k) {
-            const ObjectState *st = v.objectStateAt(k);
+            const ObjectState *st = numkit::objects::stateAt(v, k);
             if (st && st->native)
                 M(r, col) = static_cast<const SymPayload *>(st->native.get())->expr;
         });
@@ -222,7 +223,7 @@ Value fromSymExpr(const keel::Arc<Ctx> &c, Expr e, keel::Allocator *mr)
     mr = resolveMr(mr);
     auto st = keel::make_arc_in<ObjectState>(mr, mr);
     st->native = keel::make_arc_in<SymPayload>(mr, c, e);
-    return Value::object("sym", keel::move(st), /*isHandle=*/false, mr);
+    return numkit::objects::create("sym", keel::move(st), /*isHandle=*/false, mr);
 }
 
 Value fromSymfunExpr(const keel::Arc<Ctx> &c, Expr e, keel::ArrayRef<Expr> params, keel::Allocator *mr)
@@ -233,7 +234,7 @@ Value fromSymfunExpr(const keel::Arc<Ctx> &c, Expr e, keel::ArrayRef<Expr> param
     eachIdx(params.size(), [&](keel::usize i) { pvec.push_back(params[i]); });
     auto st = keel::make_arc_in<ObjectState>(mr, mr);
     st->native = keel::make_arc_in<SymPayload>(mr, c, e, keel::move(pvec));
-    return Value::object("symfun", keel::move(st), /*isHandle=*/false, mr);
+    return numkit::objects::create("symfun", keel::move(st), /*isHandle=*/false, mr);
 }
 
 Value fromSymfunMatrix(const keel::Arc<Ctx> &c, const SymMatrix &body, keel::ArrayRef<Expr> params, keel::Allocator *mr)
@@ -246,7 +247,7 @@ Value fromSymfunMatrix(const keel::Arc<Ctx> &c, const SymMatrix &body, keel::Arr
     eachIdx(params.size(), [&](keel::usize i) { pvec.push_back(params[i]); });
     auto st = keel::make_arc_in<ObjectState>(mr, mr);
     st->native = keel::make_arc_in<SymPayload>(mr, c, body.clone(), keel::move(pvec));
-    return Value::object("symfun", keel::move(st), /*isHandle=*/false, mr);
+    return numkit::objects::create("symfun", keel::move(st), /*isHandle=*/false, mr);
 }
 
 Value fromSymMatrix(const keel::Arc<Ctx> &c, const SymMatrix &m, keel::Allocator *mr)
@@ -263,7 +264,7 @@ Value fromSymMatrix(const keel::Arc<Ctx> &c, const SymMatrix &m, keel::Allocator
         st->native = keel::make_arc_in<SymPayload>(mr, c, m(r, col));
         states.push_back(keel::move(st));
     });
-    return Value::objectArray("sym", Dims(rows, cols), keel::move(states), /*isHandle=*/false, mr);
+    return numkit::objects::createArray("sym", Dims(rows, cols), keel::move(states), /*isHandle=*/false, mr);
 }
 
 Value fromSymVector(const keel::Arc<Ctx> &c, keel::ArrayRef<Expr> vec, bool column, keel::Allocator *mr)
@@ -280,7 +281,7 @@ Value fromSymVector(const keel::Arc<Ctx> &c, keel::ArrayRef<Expr> vec, bool colu
         st->native = keel::make_arc_in<SymPayload>(mr, c, vec[i]);
         states.push_back(keel::move(st));
     });
-    return Value::objectArray("sym", Dims(rows, cols), keel::move(states), /*isHandle=*/false, mr);
+    return numkit::objects::createArray("sym", Dims(rows, cols), keel::move(states), /*isHandle=*/false, mr);
 }
 
 Value symToDouble(const Value &v, keel::Allocator *mr)
@@ -297,12 +298,12 @@ Value symToDouble(const Value &v, keel::Allocator *mr)
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     if (isSymValue(v)) {
-        const keel::usize n = v.objectCount();
+        const keel::usize n = numkit::objects::count(v);
         if (n == 0u)
             return Value::matrix(v.dims().rows(), v.dims().cols(), ValueType::DOUBLE, mr);
         keel::Array<Expr> exprs(n);
         eachIdx(n, [&](keel::usize i) {
-            const ObjectState *st = v.objectStateAt(i);
+            const ObjectState *st = numkit::objects::stateAt(v, i);
             exprs[i] = (st && st->native) ? static_cast<const SymPayload *>(st->native.get())->expr : c.zero();
         });
         keel::Array<keel::c64> cvals;
@@ -335,7 +336,7 @@ Value symToChar(const Value &v, keel::Allocator *mr)
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
     if (isSymValue(v)) {
-        if (v.objectCount() == 1u && v.dims().rows() == 1u && v.dims().cols() == 1u)
+        if (numkit::objects::count(v) == 1u && v.dims().rows() == 1u && v.dims().cols() == 1u)
             return Value::fromString(c.to_string(toSymExpr(v, c, "char")), mr);
         return Value::fromString(toSymMatrix(v, c, "char").to_string(c), mr);
     }

@@ -5,6 +5,7 @@
 #include <stem/cas/toolbox/algebra_calc.h>
 #include <numkit/value/subscripts.hpp>
 #include <numkit/value/tensor_ops.hpp>
+#include <numkit/value/object.hpp>
 
 namespace numkit::cas::detail {
 
@@ -48,11 +49,11 @@ void addBinarySpecMethod(BuiltinClass &cls, BinarySpecEntry entry)
 
 [[nodiscard]] keel::Array<keel::usize> resolveSymDimIdx(const Value &raw, keel::usize dimSize, Ctx &c, keel::Allocator *mr)
 {
-    if (isSymValue(raw) && raw.objectCount() > 0u) {
-        keel::Array<Expr> exprs(raw.objectCount());
+    if (isSymValue(raw) && numkit::objects::count(raw) > 0u) {
+        keel::Array<Expr> exprs(numkit::objects::count(raw));
         bool valid = true;
-        eachIdx(raw.objectCount(), [&](keel::usize i) {
-            const ObjectState *st = raw.objectStateAt(i);
+        eachIdx(numkit::objects::count(raw), [&](keel::usize i) {
+            const ObjectState *st = numkit::objects::stateAt(raw, i);
             if (!st || !st->native)
                 valid = false;
             else
@@ -80,9 +81,9 @@ BuiltinClass makeSymBuiltinClass()
     cls.dispText = [](const Value &self) -> keel::String {
         auto ctxPtr = defaultCtx();
         Ctx &c = *ctxPtr;
-        if (self.objectCount() == 0u)
+        if (numkit::objects::count(self) == 0u)
             return keel::String::from("  [empty sym]\n");
-        if (self.objectCount() == 1u && self.dims().rows() == 1u && self.dims().cols() == 1u)
+        if (numkit::objects::count(self) == 1u && self.dims().rows() == 1u && self.dims().cols() == 1u)
             return keel::format("  {}\n", c.to_string(toSymExpr(self, c, "disp")));
         return keel::format("  {}\n", toSymMatrix(self, c, "disp").to_string(c));
     };
@@ -213,7 +214,7 @@ BuiltinClass makeSymBuiltinClass()
     });
 
     auto transposeOp = [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
-        outs[0] = self.objectTranspose(ctxMr(ctx));
+        outs[0] = numkit::objects::transpose(self, ctxMr(ctx));
     };
     cls.ops.put(keel::String::from("transpose"), transposeOp);
     cls.ops.put(keel::String::from("ctranspose"), transposeOp);
@@ -544,8 +545,8 @@ BuiltinClass makeSymBuiltinClass()
         auto ctxPtr = defaultCtx();
         Ctx &c = *ctxPtr;
         if (idxArgs.size() == 1u) {
-            const auto idxs = resolveSymDimIdx(idxArgs[0], self.objectCount(), c, mr);
-            outs[0] = self.objectSubArray(idxs.as_ref(), mr);
+            const auto idxs = resolveSymDimIdx(idxArgs[0], numkit::objects::count(self), c, mr);
+            outs[0] = numkit::objects::subArray(self, idxs.as_ref(), mr);
             return;
         }
         if (idxArgs.size() >= 2u) {
@@ -568,18 +569,18 @@ BuiltinClass makeSymBuiltinClass()
             keel::Array<keel::usize> lin(mr);
             keel::Array<keel::usize> outDims(mr);
             keel::discard(stem::cas::toolbox::build_nd_subscript_linear_indices(srcDims.as_ref(), dimIdxs.as_ref(), lin, outDims));
-            Value sub = self.objectSubArray(lin.as_ref(), mr);
+            Value sub = numkit::objects::subArray(self, lin.as_ref(), mr);
             if (outDims.size() == 2u) {
                 if (sub.dims().rows() != outDims[0] || sub.dims().cols() != outDims[1])
                     sub = reshape2D(sub, outDims[0], outDims[1], mr);
             } else {
                 keel::Array<keel::Arc<ObjectState>> states(mr);
-                states.reserve(sub.objectCount());
-                eachIdx(sub.objectCount(), [&](keel::usize k) {
-                    const ObjectState *st = sub.objectStateAt(k);
+                states.reserve(numkit::objects::count(sub));
+                eachIdx(numkit::objects::count(sub), [&](keel::usize k) {
+                    const ObjectState *st = numkit::objects::stateAt(sub, k);
                     states.push_back(st ? st->deepCopy(mr) : keel::make_arc_in<ObjectState>(mr, mr));
                 });
-                sub = Value::objectArray(self.objectClassNameRef(),
+                sub = numkit::objects::createArray(numkit::objects::classNameRef(self),
                                          Dims(outDims.data(), keel::as<keel::i32>(outDims.size())),
                                          keel::move(states), /*isHandle=*/false, mr);
             }
@@ -605,7 +606,7 @@ BuiltinClass makeSymfunBuiltinClass()
         keel::Allocator *mr = resolveMr(ctxMr(ctx));
         auto ctxPtr = defaultCtx();
         Ctx &c = *ctxPtr;
-        const ObjectState *st = self.objectStateConst();
+        const ObjectState *st = numkit::objects::stateConst(self);
         if (!st || !st->native) {
             outs[0] = fromSymExpr(ctxPtr, c.zero(), mr);
             return;

@@ -5,6 +5,7 @@
 #include <stem/cas/core/simplify.h>
 #include <stem/cas/integrate/ratint.h>
 #include <stem/cas/toolbox/algebra_calc.h>
+#include <numkit/value/object.hpp>
 
 namespace numkit::cas {
 
@@ -18,7 +19,7 @@ Value diff(const Value &f, keel::ArrayRef<Value> opts, keel::Allocator *mr)
     auto resolveDefaultVar = [&]() -> detail::Expr {
         detail::Expr dv;
         if (detail::isSymfunValue(f)) {
-            const ObjectState *st = f.objectStateConst();
+            const ObjectState *st = objects::stateConst(f);
             if (st && st->native) {
                 const auto *sp = static_cast<const detail::SymPayload *>(st->native.get());
                 if (!sp->funParams.empty())
@@ -72,7 +73,7 @@ Value diff(const Value &f, keel::ArrayRef<Value> opts, keel::Allocator *mr)
     };
 
     if (detail::isSymfunValue(f)) {
-        const ObjectState *st = f.objectStateConst();
+        const ObjectState *st = objects::stateConst(f);
         if (st && st->native) {
             const auto *sp = static_cast<const detail::SymPayload *>(st->native.get());
             return detail::fromSymfunExpr(ctxPtr, applyOps(sp->expr), sp->funParams.as_ref(), mr);

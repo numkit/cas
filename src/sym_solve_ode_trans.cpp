@@ -12,6 +12,7 @@
 #include <stem/cas/transform/fourier.h>
 #include <stem/cas/transform/laplace.h>
 #include <stem/cas/transform/ztrans.h>
+#include <numkit/value/object.hpp>
 
 namespace numkit::cas {
 
@@ -20,14 +21,14 @@ namespace {
 [[nodiscard]] bool isPureVarArg(detail::Ctx &c, const Value &v) noexcept
 {
     if (detail::isSymValue(v)) {
-        const keel::usize n = v.objectCount();
+        const keel::usize n = objects::count(v);
         if (n == 0u)
             return false;
         bool ok = true;
         detail::eachIdx(n, [&](keel::usize i) {
             if (!ok)
                 return;
-            const ObjectState *st = v.objectStateAt(i);
+            const ObjectState *st = objects::stateAt(v, i);
             if (!st || !st->native) {
                 ok = false;
                 return;

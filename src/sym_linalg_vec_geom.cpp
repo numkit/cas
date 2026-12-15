@@ -5,6 +5,7 @@
 #include <stem/cas/integrate/ratint.h>
 #include <stem/cas/toolbox/algebra_calc.h>
 #include <numkit/value/cell_ops.hpp>
+#include <numkit/value/struct_ops.hpp>
 
 namespace numkit::cas {
 
@@ -457,10 +458,10 @@ Value hamiltonian(const Value &h, const Value &q, const Value &p, keel::Allocato
         c, detail::toSymExpr(h, c, "hamiltonian"), detail::toSymVector(q, c, "hamiltonian"), detail::toSymVector(p, c, "hamiltonian"));
     if (!res.is_proved())
         detail::casFail("nk:hamiltonian:failed", keel::format("hamiltonian: {}", res.reason));
-    Value s = Value::structure(mr);
-    s.field("H") = detail::fromSymExpr(ctxPtr, res.hamiltonian, mr);
-    s.field("dqdt") = detail::fromSymVector(ctxPtr, res.dqdt.as_ref(), /*column=*/true, mr);
-    s.field("dpdt") = detail::fromSymVector(ctxPtr, res.dpdt.as_ref(), /*column=*/true, mr);
+    Value s = structs::create(mr);
+    structs::fieldMut(s, "H") = detail::fromSymExpr(ctxPtr, res.hamiltonian, mr);
+    structs::fieldMut(s, "dqdt") = detail::fromSymVector(ctxPtr, res.dqdt.as_ref(), /*column=*/true, mr);
+    structs::fieldMut(s, "dpdt") = detail::fromSymVector(ctxPtr, res.dpdt.as_ref(), /*column=*/true, mr);
     return s;
 }
 
@@ -474,10 +475,10 @@ Value legendretransform(const Value &l, const Value &q, const Value &dq, const V
         detail::toSymVector(dq, c, "legendretransform"), detail::toSymVector(p, c, "legendretransform"));
     if (!res.is_proved())
         detail::casFail("nk:legendretransform:failed", keel::format("legendretransform: {}", res.reason));
-    Value s = Value::structure(mr);
-    s.field("H") = detail::fromSymExpr(ctxPtr, res.hamiltonian, mr);
-    s.field("dqdt") = detail::fromSymVector(ctxPtr, res.dqdt.as_ref(), /*column=*/true, mr);
-    s.field("dpdt") = detail::fromSymVector(ctxPtr, res.dpdt.as_ref(), /*column=*/true, mr);
+    Value s = structs::create(mr);
+    structs::fieldMut(s, "H") = detail::fromSymExpr(ctxPtr, res.hamiltonian, mr);
+    structs::fieldMut(s, "dqdt") = detail::fromSymVector(ctxPtr, res.dqdt.as_ref(), /*column=*/true, mr);
+    structs::fieldMut(s, "dpdt") = detail::fromSymVector(ctxPtr, res.dpdt.as_ref(), /*column=*/true, mr);
     return s;
 }
 
@@ -519,13 +520,13 @@ Value frenetserret(const Value &r, const Value &tVal, keel::Allocator *mr)
     const stem::cas::FrenetSerretResult res = stem::cas::frenet_serret(c, detail::toSymVector(r, c, "frenetserret"), t);
     if (!res.is_proved())
         detail::casFail("nk:frenetserret:failed", keel::format("frenetserret: {}", res.reason));
-    Value s = Value::structure(mr);
-    s.field("T") = detail::fromSymVector(ctxPtr, res.tangent.as_ref(), /*column=*/true, mr);
-    s.field("N") = detail::fromSymVector(ctxPtr, res.normal.as_ref(), /*column=*/true, mr);
-    s.field("B") = detail::fromSymVector(ctxPtr, res.binormal.as_ref(), /*column=*/true, mr);
-    s.field("speed") = detail::fromSymExpr(ctxPtr, res.speed, mr);
-    s.field("curvature") = detail::fromSymExpr(ctxPtr, res.curvature, mr);
-    s.field("torsion") = detail::fromSymExpr(ctxPtr, res.torsion, mr);
+    Value s = structs::create(mr);
+    structs::fieldMut(s, "T") = detail::fromSymVector(ctxPtr, res.tangent.as_ref(), /*column=*/true, mr);
+    structs::fieldMut(s, "N") = detail::fromSymVector(ctxPtr, res.normal.as_ref(), /*column=*/true, mr);
+    structs::fieldMut(s, "B") = detail::fromSymVector(ctxPtr, res.binormal.as_ref(), /*column=*/true, mr);
+    structs::fieldMut(s, "speed") = detail::fromSymExpr(ctxPtr, res.speed, mr);
+    structs::fieldMut(s, "curvature") = detail::fromSymExpr(ctxPtr, res.curvature, mr);
+    structs::fieldMut(s, "torsion") = detail::fromSymExpr(ctxPtr, res.torsion, mr);
     return s;
 }
 
@@ -538,13 +539,13 @@ Value surfacecurvature(const Value &r, const Value &u, const Value &v, keel::All
         c, detail::toSymVector(r, c, "surfacecurvature"), detail::toSymExpr(u, c, "surfacecurvature"), detail::toSymExpr(v, c, "surfacecurvature"));
     if (!res.is_proved())
         detail::casFail("nk:surfacecurvature:failed", keel::format("surfacecurvature: {}", res.reason));
-    Value s = Value::structure(mr);
-    s.field("firstForm") = detail::fromSymMatrix(ctxPtr, res.first_form, mr);
-    s.field("secondForm") = detail::fromSymMatrix(ctxPtr, res.second_form, mr);
-    s.field("shapeOperator") = detail::fromSymMatrix(ctxPtr, res.shape_operator, mr);
-    s.field("normal") = detail::fromSymVector(ctxPtr, res.normal.as_ref(), /*column=*/true, mr);
-    s.field("gaussianCurvature") = detail::fromSymExpr(ctxPtr, res.gaussian_curvature, mr);
-    s.field("meanCurvature") = detail::fromSymExpr(ctxPtr, res.mean_curvature, mr);
+    Value s = structs::create(mr);
+    structs::fieldMut(s, "firstForm") = detail::fromSymMatrix(ctxPtr, res.first_form, mr);
+    structs::fieldMut(s, "secondForm") = detail::fromSymMatrix(ctxPtr, res.second_form, mr);
+    structs::fieldMut(s, "shapeOperator") = detail::fromSymMatrix(ctxPtr, res.shape_operator, mr);
+    structs::fieldMut(s, "normal") = detail::fromSymVector(ctxPtr, res.normal.as_ref(), /*column=*/true, mr);
+    structs::fieldMut(s, "gaussianCurvature") = detail::fromSymExpr(ctxPtr, res.gaussian_curvature, mr);
+    structs::fieldMut(s, "meanCurvature") = detail::fromSymExpr(ctxPtr, res.mean_curvature, mr);
     return s;
 }
 
@@ -558,13 +559,13 @@ Value christoffel(const Value &g, const Value &coords, keel::Allocator *mr)
         c, detail::toSymMatrix(g, c, "christoffel"), detail::toSymVector(coords, c, "christoffel"));
     if (!res.is_proved())
         detail::casFail("nk:christoffel:failed", keel::format("christoffel: {}", res.reason));
-    Value s = Value::structure(mr);
-    s.field("inverseMetric") = detail::fromSymMatrix(ctxPtr, res.inverse_metric, mr);
+    Value s = structs::create(mr);
+    structs::fieldMut(s, "inverseMetric") = detail::fromSymMatrix(ctxPtr, res.inverse_metric, mr);
     Value gammaCell = cells::create(1u, res.second_kind.size(), mr);
     detail::eachIdx(res.second_kind.size(), [&](keel::usize k) {
         cells::atMut(gammaCell, k) = detail::fromSymMatrix(ctxPtr, res.second_kind[k], mr);
     });
-    s.field("secondKind") = keel::move(gammaCell);
+    structs::fieldMut(s, "secondKind") = keel::move(gammaCell);
     return s;
 }
 
@@ -578,10 +579,10 @@ Value riemann(const Value &g, const Value &coords, keel::Allocator *mr)
         c, detail::toSymMatrix(g, c, "riemann"), detail::toSymVector(coords, c, "riemann"));
     if (!res.is_proved())
         detail::casFail("nk:riemann:failed", keel::format("riemann: {}", res.reason));
-    Value s = Value::structure(mr);
-    s.field("ricci") = detail::fromSymMatrix(ctxPtr, res.ricci, mr);
-    s.field("scalarCurvature") = detail::fromSymExpr(ctxPtr, res.scalar_curvature, mr);
-    s.field("einstein") = detail::fromSymMatrix(ctxPtr, res.einstein, mr);
+    Value s = structs::create(mr);
+    structs::fieldMut(s, "ricci") = detail::fromSymMatrix(ctxPtr, res.ricci, mr);
+    structs::fieldMut(s, "scalarCurvature") = detail::fromSymExpr(ctxPtr, res.scalar_curvature, mr);
+    structs::fieldMut(s, "einstein") = detail::fromSymMatrix(ctxPtr, res.einstein, mr);
     return s;
 }
 

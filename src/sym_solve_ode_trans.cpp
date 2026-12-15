@@ -13,6 +13,7 @@
 #include <stem/cas/transform/laplace.h>
 #include <stem/cas/transform/ztrans.h>
 #include <numkit/value/object.hpp>
+#include <numkit/value/struct_ops.hpp>
 
 namespace numkit::cas {
 
@@ -120,9 +121,9 @@ void emitDsolveResult(const keel::Arc<detail::Ctx> &ctxPtr,
         });
         return;
     }
-    Value s = Value::structure(mr);
+    Value s = structs::create(mr);
     detail::eachIdx(drv.field_names.size(), [&](keel::usize i) {
-        s.field(drv.field_names[i].as_ref()) = detail::fromSymExpr(ctxPtr, drv.field_vals[i], mr);
+        structs::fieldMut(s, drv.field_names[i].as_ref()) = detail::fromSymExpr(ctxPtr, drv.field_vals[i], mr);
     });
     outs[0] = keel::move(s);
 }
@@ -198,14 +199,14 @@ void solve(const Value &eq1, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value
         return;
     }
 
-    Value s = Value::structure(mr);
+    Value s = structs::create(mr);
     detail::eachIdx(k, [&](keel::usize j) {
         keel::Array<detail::Expr> colVec;
         stem::cas::toolbox::extract_tuple_column(tuples.as_ref(), j, colVec);
         const keel::String vname = (c.kind(vars[j]) == detail::NodeKind::Symbol)
                                        ? keel::String::from(c.symbol_name(vars[j]))
                                        : keel::format("x{}", j + 1u);
-        s.field(vname.as_ref()) = detail::fromSymVector(ctxPtr, colVec.as_ref(), /*column=*/true, mr);
+        structs::fieldMut(s, vname.as_ref()) = detail::fromSymVector(ctxPtr, colVec.as_ref(), /*column=*/true, mr);
     });
     outs[0] = keel::move(s);
 }

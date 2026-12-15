@@ -4,6 +4,7 @@
 #include <stem/cas/core/simplify.h>
 #include <stem/cas/poly/zassenhaus.h>
 #include <stem/cas/toolbox/algebra_calc.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::cas {
 
@@ -30,7 +31,7 @@ Value sym2poly(const Value &p, const Value &v, keel::Allocator *mr)
         detail::casFailStatus("sym2poly", st);
     if (desc.empty())
         return Value::scalar(0.0, mr);
-    return Value::fromBuffer(Dims(1u, desc.size()), keel::ArrayRef<keel::f64>(desc.data(), desc.size()), ValueType::DOUBLE, mr);
+    return fromBuffer(Dims(1u, desc.size()), keel::ArrayRef<keel::f64>(desc.data(), desc.size()), ValueType::DOUBLE, mr);
 }
 
 Value symvar(const Value &s, const Value &n, keel::Allocator *mr)
@@ -135,7 +136,7 @@ void factor(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value>
     stem::cas::toolbox::factor_unpack(ctx, f, varVec.as_ref(), mode, facList, (outs.size() >= 2u) ? &mults : nullptr);
     outs[0] = detail::fromSymVector(ctxPtr, facList.as_ref(), /*column=*/false, mr);
     if (outs.size() >= 2u)
-        outs[1] = Value::fromBuffer(Dims(1u, mults.size()), keel::ArrayRef<keel::f64>(mults.data(), mults.size()), ValueType::DOUBLE, mr);
+        outs[1] = fromBuffer(Dims(1u, mults.size()), keel::ArrayRef<keel::f64>(mults.data(), mults.size()), ValueType::DOUBLE, mr);
 }
 
 Value factor(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)

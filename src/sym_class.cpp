@@ -3,6 +3,8 @@
 #include <numkit/cas.hpp>
 #include <numkit/sys/plugin.hpp>
 #include <stem/cas/toolbox/algebra_calc.h>
+#include <numkit/value/subscripts.hpp>
+#include <numkit/value/tensor_ops.hpp>
 
 namespace numkit::cas::detail {
 
@@ -57,9 +59,9 @@ void addBinarySpecMethod(BuiltinClass &cls, BinarySpecEntry entry)
                 exprs[i] = static_cast<const SymPayload *>(st->native.get())->expr;
         });
         if (valid && stem::cas::toolbox::is_sym_relational_all(c, exprs.as_ref()))
-            return Value::resolveIndices(isAlways(raw, {}, mr), dimSize, mr);
+            return resolveIndices(isAlways(raw, {}, mr), dimSize, mr);
     }
-    return Value::resolveIndices(raw, dimSize, mr);
+    return resolveIndices(raw, dimSize, mr);
 }
 
 } // namespace
@@ -569,7 +571,7 @@ BuiltinClass makeSymBuiltinClass()
             Value sub = self.objectSubArray(lin.as_ref(), mr);
             if (outDims.size() == 2u) {
                 if (sub.dims().rows() != outDims[0] || sub.dims().cols() != outDims[1])
-                    sub = sub.reshape(outDims[0], outDims[1], mr);
+                    sub = reshape2D(sub, outDims[0], outDims[1], mr);
             } else {
                 keel::Array<keel::Arc<ObjectState>> states(mr);
                 states.reserve(sub.objectCount());

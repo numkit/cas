@@ -1,5 +1,6 @@
 // src/sym_bridge.cpp — Core Ctx singleton, SymPayload, and Value <-> stem::cas::Expr/SymMatrix conversion.
 #include "cas_internal.hpp"
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::cas::detail {
 
@@ -291,7 +292,7 @@ Value symToDouble(const Value &v, keel::Allocator *mr)
         if (v.isScalar())
             return Value::scalar(v.toScalar(), mr);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        return Value::fromBuffer(v.dims(), v.viewDouble(scratch), ValueType::DOUBLE, mr);
+        return fromBuffer(v.dims(), v.viewDouble(scratch), ValueType::DOUBLE, mr);
     }
     auto ctxPtr = defaultCtx();
     Ctx &c = *ctxPtr;
@@ -314,10 +315,10 @@ Value symToDouble(const Value &v, keel::Allocator *mr)
                               : Value::scalar(cvals[0].re, mr);
         }
         if (anyComplex)
-            return Value::fromBuffer(v.dims(), keel::ArrayRef<keel::c64>(cvals.data(), cvals.size()), ValueType::COMPLEX, mr);
+            return fromBuffer(v.dims(), keel::ArrayRef<keel::c64>(cvals.data(), cvals.size()), ValueType::COMPLEX, mr);
         keel::Array<keel::f64> dvals(n);
         keel::transform(cvals.as_ref(), [](keel::c64 z) { return z.re; }, dvals.as_mut_ref());
-        return Value::fromBuffer(v.dims(), keel::ArrayRef<keel::f64>(dvals.data(), dvals.size()), ValueType::DOUBLE, mr);
+        return fromBuffer(v.dims(), keel::ArrayRef<keel::f64>(dvals.data(), dvals.size()), ValueType::DOUBLE, mr);
     }
     Expr e = parseExprFlexible(c, v.toString(), "double");
     auto valRes = c.eval_f64(e);

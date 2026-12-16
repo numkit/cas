@@ -52,7 +52,7 @@ if(NOT TARGET keel::bignum)
     FetchContent_Declare(
         keel_bignum
         GIT_REPOSITORY https://github.com/keelcpp/bignum.git
-        GIT_TAG        827a0e4d49ac60015df28ea66243179cdddbc32d
+        GIT_TAG        9bffd0c024ce9a51736797e23cd6f8abf6c29578
     )
     FetchContent_MakeAvailable(keel_bignum)
 endif()
@@ -82,7 +82,7 @@ if(NOT TARGET stem::cas)
     FetchContent_Declare(
         stem_cas
         GIT_REPOSITORY https://github.com/stemcpp/cas.git
-        GIT_TAG        c6ac792cfcc8dad081d641c24ac840a10053bf0d
+        GIT_TAG        998280196b04e9ee41fbded3855715a7e5abb928
     )
     FetchContent_MakeAvailable(stem_cas)
 endif()

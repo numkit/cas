@@ -28,7 +28,7 @@ namespace {
     return (idx < rest.size()) ? rest[idx] : Value();
 }
 
-void addUnaryElemMethod(BuiltinClass &cls, const char *fn)
+void addUnaryElemMethod(BuiltinClass &cls, keel::StringRef fn)
 {
     cls.methods.put(keel::String::from(fn), [fn](Value &self, keel::ArrayRef<Value> rest, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
         if (!rest.empty())
@@ -37,7 +37,7 @@ void addUnaryElemMethod(BuiltinClass &cls, const char *fn)
     });
 }
 
-struct BinarySpecEntry { const char *mName; const char *casName; };
+struct BinarySpecEntry { keel::StringRef mName; keel::StringRef casName; };
 
 void addBinarySpecMethod(BuiltinClass &cls, BinarySpecEntry entry)
 {
@@ -220,7 +220,7 @@ BuiltinClass makeSymBuiltinClass()
     cls.ops.put(keel::String::from("transpose"), transposeOp);
     cls.ops.put(keel::String::from("ctranspose"), transposeOp);
 
-    auto makeRelOp = [](const char *casRelName, const char *opLabel) {
+    auto makeRelOp = [](keel::StringRef casRelName, keel::StringRef opLabel) {
         return [casRelName, opLabel](Value &, keel::ArrayRef<Value> args, keel::usize, keel::MutArrayRef<Value> outs, CallContext &ctx) {
             auto ctxPtr = defaultCtx();
             Ctx &c = *ctxPtr;
@@ -234,11 +234,11 @@ BuiltinClass makeSymBuiltinClass()
     cls.ops.put(keel::String::from("gt"), makeRelOp("__gt", "gt"));
     cls.ops.put(keel::String::from("ge"), makeRelOp("__ge", "ge"));
 
-    static constexpr const char *kUnaryElemFns[] = {
+    static constexpr keel::StringRef kUnaryElemFns[] = {
         "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
         "exp", "log", "sqrt", "abs", "erf", "erfc", "erfi", "gamma", "airyAi", "airyBi", "heaviside", "Ei"
     };
-    keel::for_each(keel::ArrayRef<const char *>(kUnaryElemFns), [&](const char *fn) { addUnaryElemMethod(cls, fn); });
+    keel::for_each(keel::ArrayRef<keel::StringRef>(kUnaryElemFns), [&](keel::StringRef fn) { addUnaryElemMethod(cls, fn); });
 
     static constexpr BinarySpecEntry kBinarySpecFns[] = {
         {"besselj", "besselJ"}, {"bessely", "besselY"}, {"besseli", "besselI"}, {"besselk", "besselK"},

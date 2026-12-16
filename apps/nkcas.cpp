@@ -600,7 +600,7 @@ int runCommand(keel::StringRef cmd, keel::StringRef exprSrc,
     return 1;
 }
 
-const char *statusName(nkcorpus::TaskStatus s)
+keel::StringRef statusName(nkcorpus::TaskStatus s)
 {
     switch (s) {
     case nkcorpus::TaskStatus::Proved: return "PROVED";
@@ -611,7 +611,7 @@ const char *statusName(nkcorpus::TaskStatus s)
     return "?";
 }
 
-int runCorpusFile(const char *path)
+int runCorpusFile(keel::StringRef path)
 {
     auto fileRes = keel::fs_read_text(path);
     if (!fileRes) {

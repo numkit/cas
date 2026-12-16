@@ -14,7 +14,7 @@ include(FetchContent)
 
 if(NOT TARGET numkit_value)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../value/CMakeLists.txt")
-        add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../value" _deps/numkit_value)
+        add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../value" _deps/engine_value)
     else()
         FetchContent_Declare(
             numkit_value
@@ -27,7 +27,7 @@ endif()
 
 if(NOT TARGET numkit_sys)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../sys/CMakeLists.txt")
-        add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../sys" _deps/numkit_sys)
+        add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../sys" _deps/engine_sys)
     else()
         FetchContent_Declare(
             numkit_sys

@@ -13,6 +13,10 @@ option(NUMKIT_BUILD_C_TESTS "Build standalone C-ABI GoogleTest suite" OFF)
 include(FetchContent)
 
 if(NOT TARGET numkit_value)
+    find_package(numkitSdk QUIET CONFIG)
+endif()
+
+if(NOT TARGET numkit_value)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../value/CMakeLists.txt")
         add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../value" _deps/engine_value)
     else()

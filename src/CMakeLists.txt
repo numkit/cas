@@ -27,12 +27,12 @@ if(TARGET numkit_value AND TARGET numkit_sys)
     if(APPLE)
         set_target_properties(numkit_cas PROPERTIES
             BUILD_RPATH "@loader_path;@loader_path/..;@loader_path/../../lib;@loader_path/../../../lib"
-            INSTALL_RPATH "@loader_path;@loader_path/../lib"
+            INSTALL_RPATH "@loader_path;@loader_path/../lib;@loader_path/../../lib"
         )
     elseif(UNIX)
         set_target_properties(numkit_cas PROPERTIES
             BUILD_RPATH "$ORIGIN;$ORIGIN/..;$ORIGIN/../../lib;$ORIGIN/../../../lib"
-            INSTALL_RPATH "$ORIGIN;$ORIGIN/../lib"
+            INSTALL_RPATH "$ORIGIN;$ORIGIN/../lib;$ORIGIN/../../lib;$ORIGIN/../../lib64"
         )
     endif()
 

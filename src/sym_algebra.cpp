@@ -38,7 +38,7 @@ Value sym2poly(const Value &p, const Value &v, keel::Allocator *mr)
 Value symvar(const Value &s, const Value &n, keel::Allocator *mr)
 {
     if (!n.isUnset())
-        argcheck::expectedPositiveInteger(argcheck::expectedReal(n, 2u, "n", "symvar"), 2u, "n", "symvar");
+        keel::discard(argcheck::expectedPositiveInteger(argcheck::expectedReal(n, 2u, "n", "symvar"), 2u, "n", "symvar"));
     mr = detail::resolveMr(mr);
     auto ctxPtr = detail::defaultCtx();
     detail::Ctx &ctx = *ctxPtr;

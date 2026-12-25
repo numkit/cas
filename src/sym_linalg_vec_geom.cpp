@@ -35,7 +35,7 @@ void requireMatrixAny(keel::StringRef fn, const Value &a)
 [[nodiscard]] keel::Array<detail::Expr> resolveCoordsOrDefaultX(detail::Ctx &c, const Value &coordsVal, const Value &exprSrc, keel::StringRef fn)
 {
     if (!coordsVal.isUnset()) {
-        if (!coordsVal.isCell() && (coordsVal.dims().ndims() > 2u ||
+        if (!coordsVal.isCell() && (coordsVal.dims().ndims() > 2 ||
             (coordsVal.dims().rows() > 1u && coordsVal.dims().cols() > 1u))) {
             detail::casFail(keel::format("nk:{}:nonVectorVars", fn),
                             keel::format("{}: variables argument must be a vector of symbols", fn));

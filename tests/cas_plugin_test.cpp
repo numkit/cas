@@ -1,7 +1,7 @@
 // tests/cas_plugin_test.cpp — Dual-engine (TreeWalker + Bytecode VM) integration tests
 // for the Symbolic Math Toolbox (numkit::cas) plugin and `sym` object class.
 
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <keel/math.h>
 #include <numkit/engine/engine.hpp>
 #include <gtest/gtest.h>
@@ -15,7 +15,7 @@ using namespace numkit;
 class CasPluginTest : public ::testing::Test
 {
 public:
-    StandardEngine vm;
+    numkit::test_support::TestEngine vm;
 
     void evalBoth(const std::string &code)
     {

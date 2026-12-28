@@ -9,7 +9,30 @@ if(NOT TARGET GTest::gtest_main)
     FetchContent_MakeAvailable(googletest)
 endif()
 
-if(TARGET numkit AND TARGET numkit_cas)
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR AND (NKCAS_BUILD_TESTS OR NUMKIT_BUILD_TESTS))
+    set(_cas_saved_bt ${NUMKIT_BUILD_TESTS})
+    set(NUMKIT_BUILD_CLI OFF CACHE BOOL "" FORCE)
+    set(NUMKIT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    foreach(_cas_tdep engine m_lang math str io)
+        if(NOT TARGET numkit_${_cas_tdep})
+            if(EXISTS "${PROJECT_SOURCE_DIR}/../${_cas_tdep}/CMakeLists.txt")
+                add_subdirectory("${PROJECT_SOURCE_DIR}/../${_cas_tdep}" "${CMAKE_BINARY_DIR}/_deps/numkit_${_cas_tdep}")
+            else()
+                FetchContent_Declare(
+                    numkit_${_cas_tdep}
+                    GIT_REPOSITORY https://github.com/numkit/${_cas_tdep}.git
+                    GIT_TAG main
+                )
+                FetchContent_MakeAvailable(numkit_${_cas_tdep})
+            endif()
+        endif()
+    endforeach()
+    set(NUMKIT_BUILD_TESTS ${_cas_saved_bt} CACHE BOOL "" FORCE)
+endif()
+
+if(TARGET numkit_cas AND TARGET numkit_engine AND TARGET numkit_m_lang
+   AND TARGET numkit_math AND TARGET numkit_str AND TARGET numkit_io
+   AND NOT TARGET numkit_cas_test)
     add_executable(numkit_cas_test
         cas_plugin_test.cpp
         cpp_api_test.cpp
@@ -22,7 +45,11 @@ if(TARGET numkit AND TARGET numkit_cas)
     )
     target_link_libraries(numkit_cas_test PRIVATE
         numkit_cas
-        numkit
+        numkit_engine
+        numkit_m_lang
+        numkit_math
+        numkit_str
+        numkit_io
         GTest::gtest_main
     )
     if(MSVC)
